@@ -1,5 +1,5 @@
-:HL["/message/_next/static/css/c9d3ba8eab2d6104.css","style"]
+:HL["/message/_next/static/css/4c70bec7da58019a.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;700&display=swap","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"settings","h":96,"c":"$Q2"}]]
-0:{"b":"C62RzD6S4IUTQsnHqnw4m","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"rOBHMjBMn5Z7lz-0ziQyy","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
