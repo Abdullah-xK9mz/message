@@ -1,0 +1,31 @@
+name: Unpack deploy
+on:
+  push:
+    paths:
+      - '_up/go.txt'
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Apply update
+        run: |
+          set -e
+          cat _up/c*.txt | base64 -d > /tmp/site.zip
+          mkdir -p /tmp/site
+          unzip -qo /tmp/site.zip -d /tmp/site
+          while read -r f; do [ -n "$f" ] && rm -f "$f"; done < /tmp/site/_deleted.txt
+          rm -f /tmp/site/_deleted.txt
+          cp -r /tmp/site/. .
+          find _next -type d -empty -delete
+          rm -rf _up
+          rm -f .github/workflows/unpack.yml
+      - name: Commit site
+        run: |
+          git config user.name "deploy-bot"
+          git config user.email "deploy@localhost"
+          git add -A
+          git commit -m "Deploy status composer, filters, search and menu update"
+          git push
