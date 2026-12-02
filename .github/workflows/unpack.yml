@@ -1,0 +1,23 @@
+name: unpack-site
+on:
+  push:
+    paths:
+      - '_up/DONE'
+permissions:
+  contents: write
+jobs:
+  unpack:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack
+        run: |
+          cat _up/c*.txt | base64 -d > /tmp/site.zip
+          mkdir /tmp/new && unzip -q /tmp/site.zip -d /tmp/new
+          test -f /tmp/new/.nojekyll && test -f /tmp/new/index.html
+          rsync -a --delete --exclude '.git' --exclude '.github' /tmp/new/ ./
+          git config user.name "Abdullah-xK9mz"
+          git config user.email "Abdullah-xK9mz@users.noreply.github.com"
+          git add -A
+          git commit -m "Deploy message site v12"
+          git push
