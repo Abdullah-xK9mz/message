@@ -1,0 +1,5 @@
+:HL["/message/_next/static/css/475048f68c40c679.css","style"]
+:HL["https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;700&display=swap","style"]
+2:[["children",{"s":"__PAGE__","h":160}]]
+1:[["children",{"s":"sign-in","h":96,"c":"$Q2"}]]
+0:{"b":"rd8wjykiPDdzPu4mIW5rR","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

@@ -1,0 +1,33 @@
+1:"$Sreact.fragment"
+2:"static/chunks/105-a429adf0462434e6.js"
+3:"static/chunks/app/layout-33449a3c35cd409e.js"
+4:"PreventPullToRefresh"
+5:I[641,["105","$2","177","$3"],"$4"]
+6:I[7105,["105","$2","177","$3"],"I18nProvider"]
+7:I[6572,[],""]
+8:I[6947,[],""]
+a:I[2746,[],"ClientPageRoot"]
+b:"static/chunks/535-307a2b7f0092594d.js"
+c:"static/chunks/155-89b036e4bbaf378e.js"
+d:"static/chunks/890-5729ec349982ed4b.js"
+e:"static/chunks/399-efd778d256982456.js"
+f:"static/chunks/272-9be912630a92a9d4.js"
+10:"static/chunks/app/page-5e938be62d080e29.js"
+11:I[2066,["535","$b","155","$c","890","$d","399","$e","105","$2","272","$f","974","$10"],"default"]
+14:I[1750,[],"OutletBoundary"]
+15:"$Sreact.suspense"
+17:"ViewportBoundary"
+18:I[1750,[],"$17"]
+1a:"MetadataBoundary"
+1b:I[1750,[],"$1a"]
+1d:I[4805,[],"default",1]
+:HL["/message/_next/static/css/475048f68c40c679.css","style"]
+:HL["https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;700&display=swap","style"]
+9:[["children",{"s":"__PAGE__","h":512,"d":{"r":["$","$1","c",{"children":[["$","$La",null,{"Component":"$11","serverProvidedParams":{"searchParams":{},"params":{},"promises":["$@12","$@13"]}}],null,["$","$L14",null,{"children":["$","$15",null,{"name":"Next.MetadataOutlet","children":"$@16"}]}]]}],"p":false,"v":null}}]]
+0:{"P":null,"c":["",""],"q":"","i":false,"t":{"t":{"s":"","h":528,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/message/_next/static/css/475048f68c40c679.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]],["$","html",null,{"lang":"en","dir":"ltr","className":"dark","children":[["$","head",null,{"children":[["$","script",null,{"dangerouslySetInnerHTML":{"__html":"(function(){try{if(!localStorage.getItem('wa-skin-v1')){localStorage.setItem('wa-skin-v1','1');localStorage.setItem('message-accent','whatsapp');localStorage.setItem('message-theme','system')}var t=localStorage.getItem('message-theme')||'system',a=localStorage.getItem('message-accent')||'whatsapp',r=document.documentElement;var l=t==='light'||(t==='system'&&matchMedia('(prefers-color-scheme: light)').matches);r.dataset.theme=l?'light':'dark';if(l)r.classList.remove('dark');r.dataset.accent=a}catch(e){}})()"}}],["$","link",null,{"rel":"manifest","href":"/message/manifest.webmanifest"}],["$","meta",null,{"name":"mobile-web-app-capable","content":"yes"}],["$","link",null,{"rel":"preconnect","href":"https://fonts.googleapis.com"}],["$","link",null,{"rel":"preconnect","href":"https://fonts.gstatic.com","crossOrigin":"anonymous"}],["$","link",null,{"href":"https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;700&display=swap","rel":"stylesheet"}]]}],["$","body",null,{"className":"antialiased","children":[["$","$L5",null,{}],["$","$L6",null,{"children":["$","$L7",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L8",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[[["$","title",null,{"children":"404: This page could not be found."}],["$","div",null,{"style":{"fontFamily":"system-ui,\"Segoe UI\",Roboto,Helvetica,Arial,sans-serif,\"Apple Color Emoji\",\"Segoe UI Emoji\"","height":"100vh","textAlign":"center","display":"flex","flexDirection":"column","alignItems":"center","justifyContent":"center"},"children":["$","div",null,{"children":[["$","style",null,{"dangerouslySetInnerHTML":{"__html":"body{color:#000;background:#fff;margin:0}.next-error-h1{border-right:1px solid rgba(0,0,0,.3)}@media (prefers-color-scheme:dark){body{color:#fff;background:#000}.next-error-h1{border-right:1px solid rgba(255,255,255,.3)}}"}}],["$","h1",null,{"className":"next-error-h1","style":{"display":"inline-block","margin":"0 20px 0 0","padding":"0 23px 0 0","fontSize":24,"fontWeight":500,"verticalAlign":"top","lineHeight":"49px"},"children":404}],["$","div",null,{"style":{"display":"inline-block"},"children":["$","h2",null,{"style":{"fontSize":14,"fontWeight":400,"lineHeight":"49px","margin":0},"children":"This page could not be found."}]}]]}]}]],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]}]]}]]}]]}],"p":false,"v":null},"c":"$Q9"},"h":{"r":["$","$1","h",{"children":[null,["$","$L18",null,{"children":"$L19"}],["$","$L1b",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$15",null,{"name":"Next.Metadata","children":"$L1c"}]}],null]}],null]}],"p":false,"v":null}},"m":"$undefined","G":["$1d",[]],"S":true,"r":"$undefined","s":"$undefined","a":"$undefined","l":"$undefined","p":"$undefined","d":"$undefined","b":"rd8wjykiPDdzPu4mIW5rR"}
+12:{}
+13:"$9:0:1:d:r:props:children:0:props:serverProvidedParams:params"
+19:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}],["$","meta","2",{"name":"theme-color","content":"#111b21"}],["$","meta","3",{"name":"color-scheme","content":"dark"}]]
+1e:I[1043,[],"IconMark"]
+16:null
+1c:[["$","title","0",{"children":"Message — Chat by username"}],["$","meta","1",{"name":"description","content":"A private messaging app where people find each other by username, not phone number."}],["$","meta","2",{"name":"generator","content":"v0.app"}],["$","link","3",{"rel":"icon","href":"/message/icon-light-32x32.png","media":"(prefers-color-scheme: light)"}],["$","link","4",{"rel":"icon","href":"/message/icon-dark-32x32.png","media":"(prefers-color-scheme: dark)"}],["$","link","5",{"rel":"icon","href":"/message/icon.svg","type":"image/svg+xml"}],["$","link","6",{"rel":"icon","href":"/message/icon-512.png","type":"image/png","sizes":"512x512"}],["$","link","7",{"rel":"apple-touch-icon","href":"/message/apple-icon.png"}],["$","$L1e","8",{}]]

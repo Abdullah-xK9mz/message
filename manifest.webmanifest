@@ -1,0 +1,15 @@
+{
+  "name": "Message",
+  "short_name": "Message",
+  "description": "Chat by username",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#111b21",
+  "theme_color": "#00a884",
+  "icons": [
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "apple-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}
