@@ -1202,3 +1202,143 @@ window.__mx && window.__mx.module('prod', function (MX) {
   MX.addTool({ id: 'timer', group: 'prod', icon: '⏱', ar: 'مؤقت وساعة إيقاف وبومودورو', en: 'Timer, stopwatch, pomodoro', run: clocks });
   MX.feature('timer', 'مؤقت تنازلي + ساعة إيقاف + بومودورو (مع عدّاد ظاهر وصوت)', 'Countdown timer, stopwatch, pomodoro (visible countdown + sound)');
 });
+window.__mx && window.__mx.module('look', function (MX) {
+  var h = MX.h, T = MX.T;
+  var sty = h('style', { 'data-mx': 'look' }); document.head.appendChild(sty);
+  var DEF = { fs: 0, rad: 0, gap: 0, font: '', bidi: false, motion: false, accent: '', bg: '', bgimg: '' };
+  function cfg() { var c = MX.get('look', {}); var o = {}; for (var k in DEF) o[k] = c[k] === undefined ? DEF[k] : c[k]; return o; }
+  function save(c) { MX.set('look', c); apply(); }
+  var FONTS = { '': T('الافتراضي', 'Default'), 'Georgia,serif': 'Serif', 'ui-monospace,Menlo,Consolas,monospace': 'Mono', 'Tahoma,Arial,sans-serif': 'Tahoma', 'Trebuchet MS,sans-serif': 'Trebuchet', 'Comic Sans MS,cursive': 'Casual' };
+  var BGS = [['', T('الأصلية', 'Original')], ['#0b141a', T('داكن', 'Dark')], ['#101820', T('أزرق ليلي', 'Night blue')], ['#1a1410', T('بني', 'Brown')], ['#0f1a14', T('أخضر غامق', 'Deep green')], ['linear-gradient(160deg,#1a1033,#0b1d3a)', T('بنفسجي/أزرق', 'Violet/blue')], ['linear-gradient(160deg,#2b1200,#3a0b1d)', T('غروب', 'Sunset')], ['#f4efe6', T('فاتح', 'Light')], ['#e7f0ea', T('أخضر فاتح', 'Light green')]];
+  function apply() {
+    var c = cfg(), css = [], root = document.documentElement;
+    if (c.fs) css.push('[data-message-bubble] .chat-message-text{font-size:' + c.fs + 'px!important;line-height:1.5!important}');
+    if (c.rad) css.push('[data-message-bubble]{border-radius:' + c.rad + 'px!important}');
+    if (c.gap) css.push('[role=log] ol>li[id^=message-]{padding-block:' + c.gap + 'px!important}');
+    if (c.font) css.push('[data-message-bubble] .chat-message-text,.chat-composer textarea{font-family:' + c.font + '!important}');
+    if (c.bidi) css.push('[data-message-bubble] .chat-message-text{unicode-bidi:plaintext;text-align:start}');
+    if (c.motion) css.push('*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important;scroll-behavior:auto!important}');
+    sty.textContent = css.join('\n');
+    if (c.accent) { root.style.setProperty('--primary', c.accent); root.style.setProperty('--ring', c.accent); } else { root.style.removeProperty('--primary'); root.style.removeProperty('--ring'); }
+    var bg = c.bgimg ? 'center/cover url(' + c.bgimg + ')' : c.bg;
+    if (bg) root.style.setProperty('--chat-bg', bg); else root.style.removeProperty('--chat-bg');
+  }
+  apply();
+  function look() {
+    var body = h('div', { class: 'mx-card-b' }), m = MX.modal(T('المظهر', 'Appearance'), body);
+    function slider(label, key, min, max, unit) {
+      var c = cfg(), val = h('span', { class: 'mx-lbl' }, c[key] ? c[key] + unit : T('الافتراضي', 'Default'));
+      var r = h('input', { type: 'range', min: min, max: max, value: c[key] || min, style: 'flex:1;min-width:0', oninput: function () { var cc = cfg(); cc[key] = +r.value; val.textContent = r.value + unit; save(cc); } });
+      return h('div', null, h('div', { class: 'mx-row', style: 'justify-content:space-between' }, h('span', null, label), val), h('div', { class: 'mx-row' }, r, MX.btn('↺', function () { var cc = cfg(); cc[key] = 0; save(cc); r.value = min; val.textContent = T('الافتراضي', 'Default'); }, 'sm')));
+    }
+    function toggle(label, key) { var c = cfg(), cb = h('input', { type: 'checkbox', checked: !!c[key] }); cb.onchange = function () { var cc = cfg(); cc[key] = cb.checked; save(cc); }; return h('label', { class: 'mx-row' }, cb, label); }
+    var fsel = h('select', { class: 'mx-in', onchange: function (e) { var c = cfg(); c.font = e.target.value; save(c); } }, Object.keys(FONTS).map(function (k) { return h('option', { value: k, selected: cfg().font === k }, FONTS[k]); }));
+    var col = h('input', { type: 'color', value: cfg().accent || '#d4a84b', style: 'width:44px;height:36px;border:0;background:none;padding:0', onchange: function (e) { var c = cfg(); c.accent = e.target.value; save(c); } });
+    var bgrow = h('div', { class: 'mx-row' }, BGS.map(function (b) { return h('button', { type: 'button', class: 'mx-b sm', style: 'background:' + (b[0] || 'var(--secondary)') + ';color:' + (/f4efe6|e7f0ea/.test(b[0]) ? '#111' : 'inherit'), onclick: function () { var c = cfg(); c.bg = b[0]; c.bgimg = ''; save(c); } }, b[1]); }));
+    var file = h('input', { type: 'file', accept: 'image/*', style: 'display:none', onchange: function () {
+      var f = file.files[0]; if (!f) return; var img = new Image(), u = URL.createObjectURL(f);
+      img.onload = function () { var s = Math.min(1, 1000 / Math.max(img.width, img.height)), cv = h('canvas'); cv.width = img.width * s; cv.height = img.height * s; cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        var c = cfg(); c.bgimg = cv.toDataURL('image/jpeg', 0.7); save(c); MX.toast(T('اتغيرت الخلفية', 'Wallpaper set')); URL.revokeObjectURL(u); };
+      img.src = u; } });
+    body.append(
+      slider(T('حجم خط الرسايل', 'Message font size'), 'fs', 12, 26, 'px'),
+      slider(T('استدارة الفقاعات', 'Bubble roundness'), 'rad', 2, 32, 'px'),
+      slider(T('المسافة بين الرسايل', 'Message spacing'), 'gap', 1, 14, 'px'),
+      h('div', null, h('div', { class: 'mx-lbl' }, T('نوع الخط', 'Font')), fsel),
+      h('div', { class: 'mx-row' }, h('span', null, T('لون مميز مخصص', 'Custom accent color')), col, MX.btn(T('إلغاء', 'Reset'), function () { var c = cfg(); c.accent = ''; save(c); col.value = '#d4a84b'; }, 'sm')),
+      h('div', null, h('div', { class: 'mx-lbl' }, T('خلفية المحادثة', 'Chat wallpaper')), bgrow),
+      h('div', { class: 'mx-row' }, file, MX.btn(T('خلفية من صورة', 'Wallpaper from photo'), function () { file.click(); }), MX.btn(T('إرجاع الأصلية', 'Restore default'), function () { var c = cfg(); c.bg = ''; c.bgimg = ''; save(c); })),
+      toggle(T('اتجاه النص تلقائي لكل رسالة (عربي/إنجليزي)', 'Auto text direction per message'), 'bidi'),
+      toggle(T('تقليل الحركة', 'Reduce motion'), 'motion'),
+      MX.btn(T('رجّع كل إعدادات المظهر', 'Reset all appearance'), function () { MX.set('look', {}); apply(); m.close(); MX.toast(T('اترجعت', 'Reset')); }));
+  }
+  MX.addTool({ id: 'look', group: 'look', icon: '🎨', ar: 'المظهر: خط، فقاعات، خلفية، لون', en: 'Appearance: font, bubbles, wallpaper, color', run: look });
+  MX.feature('look.fs', 'حجم خط الرسايل بشريط تمرير', 'Message font size slider');
+  MX.feature('look.rad', 'استدارة الفقاعات', 'Bubble roundness');
+  MX.feature('look.gap', 'المسافة بين الرسايل (كثافة)', 'Message spacing (density)');
+  MX.feature('look.font', 'اختيار نوع الخط', 'Font family choice');
+  MX.feature('look.accent', 'لون مميز مخصص', 'Custom accent color');
+  MX.feature('look.bg', 'خلفيات محادثة جاهزة وخلفية من صورتك', 'Chat wallpapers: presets and your own photo');
+  MX.feature('look.bidi', 'اتجاه النص تلقائي لكل رسالة', 'Auto text direction per message');
+  MX.feature('look.motion', 'وضع تقليل الحركة', 'Reduce-motion mode');
+});
+window.__mx && window.__mx.module('utils', function (MX) {
+  var h = MX.h, T = MX.T;
+  MX.css([
+    '.mx-off{position:fixed;top:0;left:0;right:0;z-index:2147483100;background:#b3261e;color:#fff;text-align:center;font-size:13px;padding:6px;font-family:inherit}',
+    '.mx-down{position:fixed;z-index:2147483000;width:40px;height:40px;border-radius:50%;border:1px solid var(--border,#444);background:var(--popover,#222);color:var(--primary,#d4a84b);font-size:18px;cursor:pointer;box-shadow:0 4px 14px #0006;display:flex;align-items:center;justify-content:center;padding:0}',
+    '.mx-cnt{position:fixed;z-index:2147483000;font-size:11px;opacity:.65;background:var(--popover,#222);border:1px solid var(--border,#444);border-radius:999px;padding:1px 8px;pointer-events:none;color:var(--popover-foreground,#eee)}'
+  ].join('\n'));
+  /* offline banner */
+  var off = null;
+  function net() {
+    if (!navigator.onLine) { if (!off) { off = h('div', { class: 'mx-off', role: 'alert' }, T('مفيش إنترنت. الرسايل هتتبعت لما يرجع.', 'You are offline. Messages will send when you are back.')); document.body.appendChild(off); } }
+    else if (off) { off.remove(); off = null; MX.toast(T('الإنترنت رجع', 'Back online')); }
+  }
+  window.addEventListener('offline', net); window.addEventListener('online', net); net();
+  MX.feature('offline', 'شريط تنبيه لما الإنترنت يقطع', 'Offline banner');
+  /* scroll to bottom */
+  function scroller() { var l = MX.$('[role=log]'); var e = l; while (e && e !== document.body) { var o = getComputedStyle(e).overflowY; if ((o === 'auto' || o === 'scroll') && e.scrollHeight > e.clientHeight + 5) return e; e = e.parentElement; } return null; }
+  var down = h('button', { type: 'button', class: 'mx-down', 'aria-label': T('انزل لآخر رسالة', 'Jump to latest'), style: 'display:none', onclick: function () { var s = scroller(); if (s) s.scrollTo({ top: s.scrollHeight, behavior: 'smooth' }); } }, '↓');
+  document.body.appendChild(down);
+  setInterval(function () {
+    var s = scroller(), c = MX.composer();
+    if (!s || !c) { down.style.display = 'none'; return; }
+    var far = s.scrollHeight - s.scrollTop - s.clientHeight > 400;
+    down.style.display = far ? 'flex' : 'none';
+    var r = s.getBoundingClientRect(), cr = c.closest('.chat-composer').getBoundingClientRect();
+    down.style.left = Math.round(r.left + 16) + 'px'; down.style.top = Math.round(cr.top - 56) + 'px';
+  }, 400);
+  MX.feature('scrolldown', 'زرار "انزل لآخر رسالة"', 'Jump-to-latest button');
+  /* char counter */
+  var cnt = h('div', { class: 'mx-cnt', style: 'display:none' });
+  document.body.appendChild(cnt);
+  setInterval(function () {
+    var c = MX.composer(); if (!c || !c.value) { cnt.style.display = 'none'; return; }
+    var v = c.value, w = v.trim().split(/\s+/).filter(Boolean).length, r = c.closest('.chat-composer').getBoundingClientRect();
+    cnt.textContent = v.length + ' ' + T('حرف', 'chars') + ' · ' + w + ' ' + T('كلمة', 'words');
+    cnt.style.display = 'block'; cnt.style.left = Math.round(r.right - cnt.offsetWidth - 10) + 'px'; cnt.style.top = Math.round(r.top - 22) + 'px';
+  }, 400);
+  MX.feature('counter', 'عدّاد حروف وكلمات أثناء الكتابة', 'Live character and word counter while typing');
+  /* chat stats */
+  function stats() {
+    var lis = MX.$$('[role=log] ol > li[id^=message-]'), mine = 0, theirs = 0, words = 0, chars = 0, links = 0, emo = 0, freq = {};
+    lis.forEach(function (li) {
+      var t = li.querySelector('.chat-message-text'); if (/justify-end/.test(li.className)) mine++; else theirs++;
+      if (!t) return; var s = t.textContent; chars += s.length; var w = s.split(/\s+/).filter(Boolean); words += w.length;
+      links += (s.match(/https?:\/\/\S+/g) || []).length; emo += (s.match(/\p{Extended_Pictographic}/gu) || []).length;
+      w.forEach(function (x) { x = x.replace(/[^\p{L}\p{N}]/gu, '').toLowerCase(); if (x.length > 2) freq[x] = (freq[x] || 0) + 1; });
+    });
+    var top = Object.keys(freq).sort(function (a, b) { return freq[b] - freq[a]; }).slice(0, 8).map(function (k) { return k + ' (' + freq[k] + ')'; }).join('، ');
+    var rows = [[T('رسايل محمّلة', 'Loaded messages'), lis.length], [T('رسايلك', 'Yours'), mine], [T('رسايل الطرف التاني', 'Theirs'), theirs], [T('كلمات', 'Words'), words], [T('حروف', 'Characters'), chars], [T('روابط', 'Links'), links], [T('إيموجي', 'Emoji'), emo]];
+    MX.modal(T('إحصائيات المحادثة', 'Chat statistics') + (MX.chatName() ? ' · ' + MX.chatName() : ''), h('div', { class: 'mx-card-b' },
+      h('div', { class: 'mx-lbl' }, T('بتحسب الرسايل المحمّلة على الشاشة (انزل لفوق لتحميل أكتر).', 'Counts loaded messages (scroll up to load more).')),
+      rows.map(function (r) { return h('div', { class: 'mx-row', style: 'justify-content:space-between' }, h('span', null, r[0]), h('b', null, String(r[1]))); }),
+      h('div', { class: 'mx-lbl' }, T('أكتر كلمات: ', 'Top words: ') + (top || '-'))));
+  }
+  MX.addTool({ id: 'stats', group: 'chat', icon: '📊', ar: 'إحصائيات المحادثة', en: 'Chat statistics', run: stats });
+  MX.feature('chatstats', 'إحصائيات المحادثة: عدد الرسايل والكلمات وأكتر الكلمات', 'Chat statistics: message counts, words, top words');
+  /* fullscreen */
+  MX.addTool({ id: 'full', group: 'more', icon: '⛶', ar: 'ملء الشاشة', en: 'Fullscreen', run: function () { if (document.fullscreenElement) document.exitFullscreen(); else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () { MX.toast(T('المتصفح منع ملء الشاشة', 'Fullscreen blocked')); }); else MX.toast(T('مش مدعوم هنا', 'Not supported here')); } });
+  MX.feature('fullscreen', 'زرار ملء الشاشة', 'Fullscreen button');
+  /* install */
+  var ip = null; window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ip = e; });
+  MX.addTool({ id: 'install', group: 'more', icon: '📲', ar: 'ثبّت التطبيق', en: 'Install app', run: function () { if (ip) { ip.prompt(); ip = null; } else MX.toast(T('من قايمة المتصفح اختار "إضافة للشاشة الرئيسية"', 'Use your browser menu: "Add to Home screen"'), 4000); } });
+  MX.feature('install', 'زرار تثبيت التطبيق', 'Install-app button');
+  /* backup / restore */
+  function backup() {
+    var file = h('input', { type: 'file', accept: '.json', style: 'display:none', onchange: function () {
+      var f = file.files[0]; if (!f) return; f.text().then(function (t) { try { var o = JSON.parse(t); if (!o || o.app !== 'mx') throw 0; localStorage.setItem('mx.v1', JSON.stringify(o.data)); MX.toast(T('اتسترجعت، هعمل ريفرش', 'Restored, reloading…')); setTimeout(function () { location.reload(); }, 900); } catch (e) { MX.toast(T('ملف غير صالح', 'Invalid file')); } }); } });
+    MX.modal(T('نسخة احتياطية للإعدادات', 'Settings backup'), h('div', { class: 'mx-card-b' },
+      h('div', { class: 'mx-lbl' }, T('بيحفظ كل بيانات الإضافات: ملصقاتك، ملاحظاتك، مهامك، ردودك، المظهر. (الرمز السري بيتحفظ كـ hash).', 'Saves all extras data: stickers, notes, tasks, quick replies, appearance. (The PIN is stored as a hash.)')),
+      file, h('div', { class: 'mx-row' }, MX.btn(T('نزّل نسخة', 'Download backup'), function () { MX.download(new Blob([JSON.stringify({ app: 'mx', at: Date.now(), data: MX.all() })], { type: 'application/json' }), 'message-extras-backup.json'); }, 'pri'), MX.btn(T('استرجع من ملف', 'Restore from file'), function () { file.click(); }))));
+  }
+  MX.addTool({ id: 'backup', group: 'more', icon: '💾', ar: 'نسخة احتياطية واسترجاع الإعدادات', en: 'Backup & restore settings', run: backup });
+  MX.feature('backup', 'نسخة احتياطية واسترجاع لكل بيانات الإضافات', 'Backup and restore of all extras data');
+  /* what's new */
+  function whatsnew() {
+    MX.modal(T('اللي اتضاف (' + MX.feats.length + ')', 'What was added (' + MX.feats.length + ')'), h('div', { class: 'mx-card-b' }, MX.feats.map(function (f, i) { return h('div', null, (i + 1) + '. ' + T(f.ar, f.en)); })), { wide: true });
+  }
+  MX.addTool({ id: 'whatsnew', group: 'more', icon: '🆕', ar: 'قايمة كل الإضافات', en: 'List of all additions', run: whatsnew });
+  MX.feature('whatsnew', 'شاشة تعرض قايمة كل الإضافات', 'Screen listing every addition');
+});
