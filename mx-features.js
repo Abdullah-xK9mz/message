@@ -601,3 +601,322 @@ window.__mx && window.__mx.module('stickers', function (MX) {
   MX.feature('sticker.anim', 'ملصق متحرك بصوت: 8 حركات و12 صوت جاهز، أو صوتك، أو ملف صوت، أو من غير صوت (يتبعت كفيديو)', 'Animated sticker: 8 motions, 12 built-in sounds, your voice, audio file or silent (sent as video)');
   MX.feature('sticker.copy', 'نسخ الملصق كصورة أو تحميله PNG', 'Copy sticker as image or download PNG');
 });
+window.__mx && window.__mx.module('hub', function (MX) {
+  var h = MX.h, T = MX.T;
+  MX.tools = []; MX.cmdHooks = [];
+  MX.addTool = function (t) { MX.tools.push(t); };
+  var GROUPS = { chat: T('المحادثة', 'Chat'), emoji: T('إيموجي وملصقات', 'Emoji & stickers'), tools: T('أدوات', 'Tools'), privacy: T('الخصوصية', 'Privacy'), look: T('المظهر', 'Appearance'), more: T('المزيد', 'More') };
+
+  /* ---- extras hub ---- */
+  MX.openHub = function () {
+    var body = h('div', { class: 'mx-col' });
+    var q = h('input', { class: 'mx-in', placeholder: T('ابحث في الأدوات…', 'Search tools…') });
+    var list = h('div', { class: 'mx-col' });
+    function render() {
+      list.replaceChildren(); var s = q.value.trim().toLowerCase();
+      Object.keys(GROUPS).forEach(function (g) {
+        var ts = MX.tools.filter(function (t) { return t.group === g && (!s || (t.ar + ' ' + t.en).toLowerCase().indexOf(s) > -1); });
+        if (!ts.length) return;
+        list.append(h('div', { class: 'mx-sec' }, GROUPS[g]), h('div', { class: 'mx-hubg' }, ts.map(function (t) { return h('button', { type: 'button', class: 'mx-hubb', onclick: function () { m.close(); setTimeout(t.run, 30); } }, h('span', { class: 'mx-hi' }, t.icon), h('span', null, T(t.ar, t.en))); })));
+      });
+    }
+    q.addEventListener('input', render); body.append(q, list, h('div', { class: 'mx-lbl' }, T('كل حاجة هنا بتتفتح بالزرار. الاختصارات (زي Ctrl+K) على الكمبيوتر بس، وليها بديل بالضغط.', 'Everything here opens with a button. Keyboard shortcuts (like Ctrl+K) are for computers only and always optional.')));
+    var m = MX.modal(T('أدوات Message الإضافية', 'Message extras'), body, { wide: true }); render(); setTimeout(function () { q.focus(); }, 50);
+  };
+  var dock = h('button', { type: 'button', class: 'mx-dock', title: T('أدوات إضافية (Ctrl+K)', 'Extras (Ctrl+K)'), 'aria-label': T('أدوات إضافية', 'Extras'), onclick: function () { MX.openHub(); } }, '✦');
+  document.body.appendChild(dock);
+  MX.dock = dock;
+
+  /* ---- command palette (Ctrl+K) ---- */
+  function calc(q) {
+    if (!/^[0-9+\-*/().,%^\s]+$/.test(q) || !/[0-9]/.test(q) || !/[+\-*/%^]/.test(q)) return null;
+    try { var v = Function('"use strict";return (' + q.replace(/,/g, '.').replace(/\^/g, '**').replace(/(\d+(?:\.\d+)?)%/g, '($1/100)') + ')')(); if (typeof v === 'number' && isFinite(v)) return Math.round(v * 1e10) / 1e10; } catch (e) {}
+    return null;
+  }
+  MX.openPalette = function () {
+    var inp = h('input', { class: 'mx-in', style: 'width:100%;font-size:16px', placeholder: T('اكتب أمر أو احسب (مثلاً 12*7) أو note: فكرة', 'Type a command, math (12*7) or note: idea'), 'aria-label': 'command' });
+    var list = h('div', { class: 'mx-pl', role: 'listbox' }), sel = 0, items = [];
+    var m = MX.modal(T('لوحة الأوامر', 'Command palette'), h('div', { class: 'mx-col' }, inp, list));
+    function run(i) { var it = items[i]; if (!it) return; m.close(); setTimeout(it.run, 30); }
+    function render() {
+      var s = inp.value.trim(), ls = s.toLowerCase(); items = [];
+      var c = calc(s); if (c !== null) items.push({ icon: '🧮', label: s + ' = ' + c, run: function () { MX.insert(String(c)) || navigator.clipboard && navigator.clipboard.writeText(String(c)); MX.toast(T('اتحط الناتج', 'Result inserted')); } });
+      MX.cmdHooks.forEach(function (fn) { try { (fn(s, ls) || []).forEach(function (x) { items.push(x); }); } catch (e) {} });
+      MX.tools.forEach(function (t) { if (!ls || (t.ar + ' ' + t.en).toLowerCase().indexOf(ls) > -1) items.push({ icon: t.icon, label: T(t.ar, t.en), run: t.run }); });
+      items = items.slice(0, 40); sel = Math.min(sel, Math.max(0, items.length - 1));
+      list.replaceChildren.apply(list, items.map(function (it, i) { return h('button', { type: 'button', class: 'mx-pi' + (i === sel ? ' on' : ''), role: 'option', onclick: function () { run(i); }, onmousemove: function () { sel = i; mark(); } }, h('span', { class: 'mx-hi' }, it.icon), h('span', null, it.label)); }));
+      if (!items.length) list.append(h('div', { class: 'mx-lbl', style: 'padding:14px' }, T('مفيش نتايج', 'No results')));
+    }
+    function mark() { list.querySelectorAll('.mx-pi').forEach(function (b, i) { b.classList.toggle('on', i === sel); }); var on = list.querySelector('.mx-pi.on'); if (on) on.scrollIntoView({ block: 'nearest' }); }
+    inp.addEventListener('input', function () { sel = 0; render(); });
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(items.length - 1, sel + 1); mark(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); mark(); }
+      else if (e.key === 'Enter') { e.preventDefault(); run(sel); }
+    });
+    render(); setTimeout(function () { inp.focus(); }, 40);
+  };
+  document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); if (!document.querySelector('.mx-ov')) MX.openPalette(); }
+  });
+
+  /* ---- shortcuts help ---- */
+  MX.openKeys = function () {
+    var rows = MX.keys || [];
+    MX.modal(T('اختصارات لوحة المفاتيح', 'Keyboard shortcuts'), h('div', { class: 'mx-col' }, h('div', { class: 'mx-lbl' }, T('على الكمبيوتر بس. كل ميزة ليها زرار بديل في قائمة ✦.', 'Computer only. Every feature also has a button in the ✦ menu.')), rows.map(function (r) { return h('div', { class: 'mx-row', style: 'justify-content:space-between;border-bottom:1px solid var(--border,#444);padding:6px 0' }, h('span', null, T(r[1], r[2])), h('kbd', { class: 'mx-kbd' }, r[0])); })));
+  };
+  MX.keys = [['Ctrl+K', 'لوحة الأوامر', 'Command palette'], ['Ctrl+E', 'إيموجي', 'Emoji picker'], ['Ctrl+F', 'بحث داخل المحادثة', 'Search in chat'], ['Ctrl+/', 'الاختصارات', 'Shortcuts'], ['Alt+S', 'استوديو الملصقات', 'Sticker studio'], ['Alt+L', 'قفل التطبيق', 'Lock app'], ['Alt+H', 'إخفاء فوري', 'Panic hide'], ['Esc', 'إغلاق أي نافذة', 'Close dialog']];
+  document.addEventListener('keydown', function (e) {
+    var tag = (e.target && e.target.tagName) || '';
+    if ((e.ctrlKey || e.metaKey) && e.key === '/') { e.preventDefault(); MX.openKeys(); }
+    if (e.altKey && e.key.toLowerCase() === 's' && !document.querySelector('.mx-ov')) { e.preventDefault(); MX.openStudio(); }
+  });
+  MX.addTool({ id: 'studio', group: 'emoji', icon: '✨', ar: 'استوديو الملصقات والإيموجي', en: 'Sticker & emoji studio', run: function () { MX.openStudio(); } });
+  MX.addTool({ id: 'emoji', group: 'emoji', icon: '😊', ar: 'لوحة الإيموجي', en: 'Emoji picker', run: function () { MX.openPicker(function (e) { MX.insert(e); }); } });
+  MX.addTool({ id: 'mix', group: 'emoji', icon: '🧬', ar: 'دمج إيموجي', en: 'Emoji mixer', run: function () { MX.openStudio('mix'); } });
+  MX.addTool({ id: 'design', group: 'emoji', icon: '🎨', ar: 'صمم إيموجي جديد', en: 'Design a new emoji', run: function () { MX.openStudio('design'); } });
+  MX.addTool({ id: 'mylib', group: 'emoji', icon: '📚', ar: 'مكتبة ملصقاتي', en: 'My stickers', run: function () { MX.openStudio('lib'); } });
+  MX.addTool({ id: 'keys', group: 'more', icon: '⌨️', ar: 'اختصارات لوحة المفاتيح', en: 'Keyboard shortcuts', run: function () { MX.openKeys(); } });
+
+  MX.css([
+    '.mx-dock{position:fixed;left:0;top:46%;z-index:2147483000;width:22px;height:54px;border:1px solid var(--border,#444);border-inline-start:0;border-radius:0 14px 14px 0;background:var(--popover,#222);color:var(--primary,#d4a84b);font-size:13px;cursor:pointer;opacity:.45;transition:.2s;padding:0}',
+    '@media (pointer:coarse){.mx-dock{width:30px;height:64px;opacity:.7}}','.mx-dock:hover,.mx-dock:focus-visible{opacity:1;width:30px}',
+    '.mx-hubg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}',
+    '.mx-hubb{display:flex;align-items:center;gap:8px;background:var(--muted,#2a2926);color:inherit;border:1px solid var(--border,#444);border-radius:14px;padding:10px 12px;cursor:pointer;font-size:13px;font-family:inherit;text-align:start}',
+    '.mx-hubb:hover{border-color:var(--primary,#d4a84b)}.mx-hi{font-size:18px;flex:none}',
+    '.mx-pl{display:flex;flex-direction:column;gap:2px;max-height:50dvh;overflow:auto}',
+    '.mx-pi{display:flex;align-items:center;gap:10px;background:none;border:0;color:inherit;padding:9px 10px;border-radius:12px;cursor:pointer;font-size:14px;font-family:inherit;text-align:start}',
+    '.mx-pi.on{background:var(--accent,#333)}',
+    '.mx-kbd{background:var(--muted,#2a2926);border:1px solid var(--border,#444);border-radius:6px;padding:2px 8px;font-size:12px;font-family:monospace;direction:ltr}'
+  ].join('\n'));
+
+  MX.feature('hub.menu', 'قائمة "أدوات Message" (زرار ✦ على حافة الشاشة) فيها كل الإضافات ببحث', 'Extras hub (✦ edge button) with searchable list of all add-ons');
+  MX.feature('hub.palette', 'لوحة أوامر Ctrl+K: تفتح أي أداة، وتحسب (مثلاً 12*7) وتدخل الناتج', 'Command palette (Ctrl+K) with built-in calculator');
+  MX.feature('hub.keys', 'نافذة اختصارات لوحة المفاتيح (Ctrl+/) واختصار Alt+S للملصقات', 'Shortcuts help (Ctrl+/) and Alt+S for the sticker studio');
+});
+window.__mx && window.__mx.module('chat', function (MX) {
+  var h = MX.h, T = MX.T;
+  var isAr = function (s) { return /[\u0600-\u06FF]/.test(s); };
+  function msgs() { return MX.$$('li[id^=message-]'); }
+  function info(li) {
+    var b = li.querySelector('[data-message-bubble]'), p = li.querySelector('.chat-message-text'), tm = li.querySelector('time');
+    var mine = /justify-end/.test(li.className);
+    var txt = p ? p.textContent.trim() : '';
+    var raw = b ? b.textContent.replace(tm ? tm.textContent : '', '').trim() : '';
+    return { id: li.id, li: li, mine: mine, text: txt, attach: !txt && raw ? '[' + raw + ']' : (!txt && b && b.querySelector('img,video,audio') ? '[media]' : ''), time: tm ? tm.getAttribute('datetime') : '', timeTxt: tm ? tm.textContent.trim() : '' };
+  }
+  MX.msgInfo = info;
+
+  /* ===== in-chat search (CSS highlight API, no DOM changes) ===== */
+  var bar = null, ranges = [], cur = 0;
+  var hl = window.CSS && CSS.highlights;
+  function clearHL() { if (hl) { hl.delete('mx-find'); hl.delete('mx-find-cur'); } ranges = []; }
+  function run(q, cnt) {
+    clearHL(); cur = 0; if (!q) { cnt.textContent = ''; return; }
+    var ql = q.toLowerCase();
+    MX.$$('.chat-message-text').forEach(function (p) {
+      var w = document.createTreeWalker(p, NodeFilter.SHOW_TEXT), n;
+      while ((n = w.nextNode())) {
+        var t = n.nodeValue.toLowerCase(), i = 0;
+        while ((i = t.indexOf(ql, i)) > -1) { var r = new Range(); r.setStart(n, i); r.setEnd(n, i + ql.length); ranges.push(r); i += ql.length; }
+      }
+    });
+    if (hl && ranges.length) hl.set('mx-find', new Highlight(...ranges));
+    ranges.length ? (cur = ranges.length - 1, show(cnt)) : (cnt.textContent = T('مفيش نتايج', 'No results'));
+  }
+  function show(cnt) {
+    if (!ranges.length) return; var r = ranges[cur];
+    if (hl) hl.set('mx-find-cur', new Highlight(r));
+    var el = r.startContainer.parentElement; if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    cnt.textContent = (cur + 1) + ' / ' + ranges.length;
+  }
+  MX.openSearch = function () {
+    if (!MX.$('[role=log]')) { MX.toast(T('افتح محادثة الأول', 'Open a chat first')); return; }
+    if (bar) { bar.q.focus(); bar.q.select(); return; }
+    var q = h('input', { class: 'mx-in', placeholder: T('ابحث في المحادثة…', 'Search this chat…'), style: 'flex:1;min-width:0' }), cnt = h('span', { class: 'mx-lbl', style: 'min-width:56px;text-align:center' });
+    var go = function (d) { if (!ranges.length) return; cur = (cur + d + ranges.length) % ranges.length; show(cnt); };
+    var el = h('div', { class: 'mx-sbar' }, q, cnt, h('button', { type: 'button', class: 'mx-b sm', 'aria-label': 'prev', onclick: function () { go(-1); } }, '▲'), h('button', { type: 'button', class: 'mx-b sm', 'aria-label': 'next', onclick: function () { go(1); } }, '▼'), h('button', { type: 'button', class: 'mx-b sm', 'aria-label': 'close', onclick: close }));
+    el.lastChild.textContent = '✕';
+    function close() { clearHL(); el.remove(); bar = null; }
+    q.addEventListener('input', function () { run(q.value.trim(), cnt); });
+    q.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); go(e.shiftKey ? 1 : -1); } if (e.key === 'Escape') close(); });
+    document.body.appendChild(el); bar = { q: q, close: close }; q.focus();
+  };
+  document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f' && MX.$('[role=log]') && MX.get('search.hijack', true)) { e.preventDefault(); MX.openSearch(); }
+  });
+  MX.addTool({ id: 'search', group: 'chat', icon: '🔎', ar: 'بحث داخل المحادثة', en: 'Search in this chat', run: MX.openSearch });
+
+  /* ===== per-message tools ===== */
+  var tb = null, tbFor = null, tbTimer = 0;
+  function speak(text) {
+    if (!window.speechSynthesis) { MX.toast(T('القراءة الصوتية مش مدعومة', 'Speech not supported')); return; }
+    speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(text); u.lang = isAr(text) ? 'ar-EG' : 'en-US'; u.rate = MX.get('tts.rate', 1);
+    var v = speechSynthesis.getVoices().filter(function (x) { return x.lang.toLowerCase().indexOf(u.lang.slice(0, 2)) === 0; })[0]; if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  }
+  MX.speak = speak;
+  function bookmark(i) {
+    var l = MX.get('bookmarks', []);
+    if (l.some(function (b) { return b.key === i.id + '|' + MX.chatName(); })) { MX.toast(T('متحفوظة قبل كده', 'Already saved')); return; }
+    l.unshift({ key: i.id + '|' + MX.chatName(), text: i.text || i.attach, chat: MX.chatName(), mine: i.mine, time: i.time, saved: Date.now() }); MX.set('bookmarks', l.slice(0, 300)); MX.toast('⭐ ' + T('اتحفظت في المفضلة', 'Saved to bookmarks'));
+  }
+  function copyText(t) { try { navigator.clipboard.writeText(t).then(function () { MX.toast(T('اتنسخ', 'Copied')); }); } catch (e) { MX.toast(T('النسخ مش مدعوم', 'Copy not supported')); } }
+  function translateUrl(t) { return 'https://translate.google.com/?sl=auto&tl=' + (isAr(t) ? 'en' : 'ar') + '&op=translate&text=' + encodeURIComponent(t.slice(0, 1500)); }
+  MX.openMsgSheet = function (li) {
+    var i = info(li), t = i.text; var words = t ? t.split(/\s+/).filter(Boolean).length : 0;
+    var rows = [];
+    if (t) {
+      rows.push(MX.btn('📋 ' + T('نسخ النص', 'Copy text'), function () { copyText(t); }));
+      rows.push(MX.btn('🔊 ' + T('اقرأه بصوت', 'Read aloud'), function () { speak(t); }));
+      rows.push(MX.btn('🛑 ' + T('وقف القراءة', 'Stop'), function () { window.speechSynthesis && speechSynthesis.cancel(); }));
+      rows.push(MX.btn('🌐 ' + T('ترجمة (جوجل)', 'Translate (Google)'), function () { window.open(translateUrl(t), '_blank', 'noopener'); }));
+      rows.push(MX.btn('💬 ' + T('اقتبس في الرد', 'Quote in reply'), function () { m.close(); MX.insert('« ' + t.slice(0, 300) + ' »\n'); }));
+      rows.push(MX.btn('🔗 ' + T('استخرج الروابط', 'Extract links'), function () { var u = t.match(/https?:\/\/[^\s]+/g); if (!u) return MX.toast(T('مفيش روابط', 'No links')); copyText(u.join('\n')); }));
+      rows.push(MX.btn('🔢 ' + T('استخرج الأرقام', 'Extract numbers'), function () { var u = t.match(/[+]?\d[\d\s\-]{5,}\d/g); if (!u) return MX.toast(T('مفيش أرقام', 'No numbers')); copyText(u.join('\n')); }));
+    }
+    rows.push(MX.btn('⭐ ' + T('احفظ في المفضلة', 'Bookmark'), function () { bookmark(i); }));
+    var m = MX.modal(T('أدوات الرسالة', 'Message tools'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-quote', dir: 'auto' }, t || i.attach || T('(رسالة بدون نص)', '(no text)')),
+      h('div', { class: 'mx-lbl' }, (i.mine ? T('أنا', 'Me') : MX.chatName()) + ' · ' + i.timeTxt + (t ? ' · ' + t.length + ' ' + T('حرف', 'chars') + ' · ' + words + ' ' + T('كلمة', 'words') : '')),
+      h('div', { class: 'mx-row' }, rows)));
+  };
+  /* hover toolbar (desktop) */
+  function hideTb() { if (tb) { tb.remove(); tb = null; tbFor = null; } }
+  document.addEventListener('mouseover', function (e) {
+    if (!MX.get('msg.hover', true)) return;
+    var b = e.target.closest && e.target.closest('[data-message-bubble]');
+    if (e.target.closest && e.target.closest('.mx-tb')) { clearTimeout(tbTimer); return; }
+    if (!b) { clearTimeout(tbTimer); tbTimer = setTimeout(hideTb, 400); return; }
+    clearTimeout(tbTimer); if (tbFor === b) return; hideTb(); tbFor = b;
+    var li = b.closest('li'); var r = b.getBoundingClientRect(); if (!li) return;
+    tb = h('div', { class: 'mx-tb', style: 'top:' + Math.max(60, r.top - 30) + 'px;' + (/justify-end/.test(li.className) ? 'left:' + Math.max(4, r.left) + 'px' : 'left:' + Math.max(4, r.right - 150) + 'px') },
+      h('button', { type: 'button', title: T('أدوات الرسالة', 'Message tools'), onclick: function () { MX.openMsgSheet(li); } }, '⋯'),
+      h('button', { type: 'button', title: T('اقرأ', 'Read aloud'), onclick: function () { var t = info(li).text; if (t) speak(t); } }, '🔊'),
+      h('button', { type: 'button', title: T('نسخ', 'Copy'), onclick: function () { var t = info(li).text; if (t) copyText(t); } }, '📋'),
+      h('button', { type: 'button', title: T('مفضلة', 'Bookmark'), onclick: function () { bookmark(info(li)); } }, '⭐'));
+    document.body.appendChild(tb);
+  });
+  window.addEventListener('scroll', hideTb, true);
+  /* pick mode (touch friendly) */
+  var pick = false, pickBar = null;
+  function endPick() { pick = false; document.documentElement.classList.remove('mx-pick'); if (pickBar) { pickBar.remove(); pickBar = null; } }
+  MX.pickMessage = function () {
+    if (!MX.$('[role=log]')) return MX.toast(T('افتح محادثة الأول', 'Open a chat first'));
+    pick = true; document.documentElement.classList.add('mx-pick');
+    pickBar = h('div', { class: 'mx-pickbar' }, T('اضغط على أي رسالة لفتح أدواتها', 'Tap any message to open its tools'), h('button', { type: 'button', class: 'mx-b sm', onclick: endPick }, T('إلغاء', 'Cancel'))); document.body.appendChild(pickBar);
+  };
+  document.addEventListener('click', function (e) {
+    if (!pick) return; var b = e.target.closest && e.target.closest('[data-message-bubble]'); if (!b) return;
+    e.preventDefault(); e.stopPropagation(); var li = b.closest('li'); endPick(); MX.openMsgSheet(li);
+  }, true);
+  MX.addTool({ id: 'pick', group: 'chat', icon: '👆', ar: 'أدوات رسالة (اختار رسالة)', en: 'Message tools (pick a message)', run: MX.pickMessage });
+  MX.addTool({ id: 'lastmsg', group: 'chat', icon: '🔊', ar: 'اقرأ آخر رسالة بصوت', en: 'Read the last message aloud', run: function () { var l = msgs().map(info).filter(function (x) { return x.text; }).pop(); if (l) speak(l.text); else MX.toast(T('مفيش رسايل', 'No messages')); } });
+
+  /* ===== bookmarks viewer ===== */
+  MX.openBookmarks = function () {
+    var body = h('div', { class: 'mx-col' }), q = h('input', { class: 'mx-in', placeholder: T('ابحث في المفضلة…', 'Search bookmarks…') }), list = h('div', { class: 'mx-col' });
+    function render() {
+      var s = q.value.trim().toLowerCase(), l = MX.get('bookmarks', []).filter(function (b) { return !s || (b.text + b.chat).toLowerCase().indexOf(s) > -1; });
+      list.replaceChildren(); if (!l.length) list.append(h('div', { class: 'mx-lbl', style: 'padding:20px;text-align:center' }, T('مفيش رسايل مفضلة. افتح أدوات الرسالة واختار ⭐', 'No bookmarks yet. Use message tools and tap ⭐')));
+      l.forEach(function (b) {
+        list.append(h('div', { class: 'mx-bm' }, h('div', { dir: 'auto' }, b.text), h('div', { class: 'mx-lbl' }, b.chat + ' · ' + (b.time ? new Date(b.time).toLocaleString() : '')), h('div', { class: 'mx-row' },
+          MX.btn(T('نسخ', 'Copy'), function () { copyText(b.text); }, 'sm'), MX.btn(T('حذف', 'Delete'), function () { MX.set('bookmarks', MX.get('bookmarks', []).filter(function (x) { return x !== b && x.key !== b.key; })); render(); }, 'sm'))));
+      });
+    }
+    q.addEventListener('input', render); body.append(q, list, MX.btn(T('تصدير JSON', 'Export JSON'), function () { MX.download(new Blob([JSON.stringify(MX.get('bookmarks', []), null, 2)], { type: 'application/json' }), 'message-bookmarks.json'); }, 'sm'));
+    MX.modal(T('الرسايل المفضلة', 'Bookmarked messages'), body); render();
+  };
+  MX.addTool({ id: 'bookmarks', group: 'chat', icon: '⭐', ar: 'الرسايل المفضلة', en: 'Bookmarked messages', run: MX.openBookmarks });
+
+  /* ===== export chat ===== */
+  function collect() {
+    var out = [], day = '';
+    MX.$$('[role=log] ol > li').forEach(function (li) {
+      if (!li.id) { var d = li.textContent.trim(); if (d) day = d; return; }
+      var i = info(li); out.push({ day: day, from: i.mine ? T('أنا', 'Me') : MX.chatName(), time: i.time, timeTxt: i.timeTxt, text: i.text || i.attach });
+    });
+    return out;
+  }
+  MX.openExport = function () {
+    if (!MX.$('[role=log]')) return MX.toast(T('افتح محادثة الأول', 'Open a chat first'));
+    var rows = collect(), name = (MX.chatName() || 'chat').replace(/[^\w\u0600-\u06FF]+/g, '_');
+    var esc = function (s) { return s.replace(/[&<>]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]; }); };
+    var txt = function () { var d = ''; return rows.map(function (r) { var hd = r.day !== d ? '\n== ' + r.day + ' ==\n' : ''; d = r.day; return hd + '[' + r.timeTxt + '] ' + r.from + ': ' + r.text; }).join('\n'); };
+    var html = function () { return '<!doctype html><meta charset=utf-8><title>' + esc(MX.chatName()) + '</title><style>body{font-family:system-ui,Tahoma;max-width:640px;margin:20px auto;background:#111;color:#eee}.m{margin:6px 0;padding:8px 12px;border-radius:12px;background:#222;white-space:pre-wrap}.me{background:#3a3220;margin-inline-start:60px}.t{font-size:11px;opacity:.6}</style><h2>' + esc(MX.chatName()) + '</h2>' + rows.map(function (r) { return '<div class="m' + (r.from === T('أنا', 'Me') ? ' me' : '') + '"><div>' + esc(r.text) + '</div><div class="t">' + esc(r.from + ' · ' + r.day + ' ' + r.timeTxt) + '</div></div>'; }).join('') + '</div>'; };
+    MX.modal(T('تصدير المحادثة', 'Export chat'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-lbl' }, T('بيصدّر الرسايل المحمّلة على الشاشة (' + rows.length + ' رسالة). اسحب لفوق عشان تحمّل أقدم لو عايز.', 'Exports the messages loaded on screen (' + rows.length + '). Scroll up first to load older ones.')),
+      h('div', { class: 'mx-row' },
+        MX.btn('TXT', function () { MX.download(new Blob([txt()], { type: 'text/plain' }), name + '.txt'); }),
+        MX.btn('HTML', function () { MX.download(new Blob([html()], { type: 'text/html' }), name + '.html'); }),
+        MX.btn('JSON', function () { MX.download(new Blob([JSON.stringify(rows, null, 2)], { type: 'application/json' }), name + '.json'); }),
+        MX.btn(T('نسخ كنص', 'Copy as text'), function () { copyText(txt()); }),
+        MX.btn(T('طباعة', 'Print'), function () { var w = window.open('', '_blank'); if (w) { w.document.write(html()); w.document.close(); w.focus(); w.print(); } }))));
+  };
+  MX.addTool({ id: 'export', group: 'chat', icon: '📤', ar: 'تصدير المحادثة (TXT / HTML / JSON / طباعة)', en: 'Export chat (TXT / HTML / JSON / print)', run: MX.openExport });
+
+  /* ===== snippets (quick replies) ===== */
+  MX.openSnippets = function () {
+    var list = h('div', { class: 'mx-col' }), k = h('input', { class: 'mx-in', placeholder: T('الاسم المختصر (مثلاً: شكرا)', 'Short name (e.g. thanks)'), maxlength: 20 }), v = h('textarea', { class: 'mx-in', rows: 2, placeholder: T('النص الكامل', 'Full text') });
+    function render() {
+      list.replaceChildren(); var l = MX.get('snippets', []);
+      if (!l.length) list.append(h('div', { class: 'mx-lbl' }, T('مفيش ردود جاهزة لسه. اكتب اسم ونص واضغط إضافة. بعدها اكتب /الاسم + مسافة في الشات.', 'No snippets yet. Add one, then type /name + space in the chat.')));
+      l.forEach(function (s, i) { list.append(h('div', { class: 'mx-bm' }, h('b', null, '/' + s.k), h('div', { dir: 'auto' }, s.v), h('div', { class: 'mx-row' }, MX.btn(T('أدخل', 'Insert'), function () { MX.insert(s.v); }, 'sm'), MX.btn(T('حذف', 'Delete'), function () { var a = MX.get('snippets', []); a.splice(i, 1); MX.set('snippets', a); render(); }, 'sm')))); });
+    }
+    var add = MX.btn(T('إضافة', 'Add'), function () { var key = k.value.trim().replace(/^\//, '').replace(/\s+/g, '_'), val = v.value; if (!key || !val.trim()) return MX.toast(T('اكتب الاسم والنص', 'Enter name and text')); var a = MX.get('snippets', []).filter(function (x) { return x.k !== key; }); a.unshift({ k: key, v: val }); MX.set('snippets', a); k.value = v.value = ''; render(); }, 'pri');
+    MX.modal(T('ردود جاهزة', 'Quick replies'), h('div', { class: 'mx-col' }, k, v, add, list)); render();
+  };
+  MX.addTool({ id: 'snippets', group: 'chat', icon: '⚡', ar: 'ردود جاهزة (اكتب /اسم)', en: 'Quick replies (type /name)', run: MX.openSnippets });
+  MX.cmdHooks.push(function (s, ls) { return MX.get('snippets', []).filter(function (x) { return ls && (x.k.toLowerCase().indexOf(ls) > -1); }).slice(0, 5).map(function (x) { return { icon: '⚡', label: '/' + x.k + ' · ' + x.v.slice(0, 40), run: function () { MX.insert(x.v); } }; }); });
+
+  /* ===== text styles ===== */
+  function mapChars(s, up, lo, dg) { return Array.from(s).map(function (c) { var n = c.codePointAt(0); if (n >= 65 && n <= 90 && up) return String.fromCodePoint(up + n - 65); if (n >= 97 && n <= 122 && lo) return String.fromCodePoint(lo + n - 97); if (n >= 48 && n <= 57 && dg) return String.fromCodePoint(dg + n - 48); return c; }).join(''); }
+  var FLIP = { a: 'ɐ', b: 'q', c: 'ɔ', d: 'p', e: 'ǝ', f: 'ɟ', g: 'ƃ', h: 'ɥ', i: 'ᴉ', j: 'ɾ', k: 'ʞ', l: 'l', m: 'ɯ', n: 'u', o: 'o', p: 'd', q: 'b', r: 'ɹ', s: 's', t: 'ʇ', u: 'n', v: 'ʌ', w: 'ʍ', x: 'x', y: 'ʎ', z: 'z', '?': '¿', '!': '¡', '.': '˙', ',': "'" };
+  var SC = { a: 'ᴀ', b: 'ʙ', c: 'ᴄ', d: 'ᴅ', e: 'ᴇ', f: 'ꜰ', g: 'ɢ', h: 'ʜ', i: 'ɪ', j: 'ᴊ', k: 'ᴋ', l: 'ʟ', m: 'ᴍ', n: 'ɴ', o: 'ᴏ', p: 'ᴘ', q: 'ǫ', r: 'ʀ', s: 'ꜱ', t: 'ᴛ', u: 'ᴜ', v: 'ᴠ', w: 'ᴡ', x: 'x', y: 'ʏ', z: 'ᴢ' };
+  var STYLES = [
+    [T('عريض', 'Bold'), function (s) { return mapChars(s, 0x1D400, 0x1D41A, 0x1D7CE); }],
+    [T('مائل', 'Italic'), function (s) { return mapChars(s, 0x1D434, 0x1D44E, 0); }],
+    [T('عريض مائل', 'Bold italic'), function (s) { return mapChars(s, 0x1D468, 0x1D482, 0); }],
+    [T('خط يد', 'Script'), function (s) { return mapChars(s, 0x1D4D0, 0x1D4EA, 0); }],
+    [T('مزدوج', 'Double-struck'), function (s) { return mapChars(s, 0x1D538, 0x1D552, 0x1D7D8); }],
+    [T('آلة كاتبة', 'Monospace'), function (s) { return mapChars(s, 0x1D670, 0x1D68A, 0x1D7F6); }],
+    [T('دوائر', 'Circled'), function (s) { return mapChars(s, 0x24B6, 0x24D0, 0).replace(/[1-9]/g, function (d) { return String.fromCodePoint(0x2460 + (+d) - 1); }); }],
+    [T('كابس صغيرة', 'Small caps'), function (s) { return Array.from(s.toLowerCase()).map(function (c) { return SC[c] || c; }).join(''); }],
+    [T('مشطوب', 'Strikethrough'), function (s) { return Array.from(s).map(function (c) { return c === ' ' ? c : c + '\u0336'; }).join(''); }],
+    [T('تحته خط', 'Underline'), function (s) { return Array.from(s).map(function (c) { return c === ' ' ? c : c + '\u0332'; }).join(''); }],
+    [T('مقلوب', 'Upside down'), function (s) { return Array.from(s.toLowerCase()).reverse().map(function (c) { return FLIP[c] || c; }).join(''); }],
+    [T('معكوس', 'Reversed'), function (s) { return Array.from(s).reverse().join(''); }],
+    [T('متباعد', 'Spaced'), function (s) { return Array.from(s).join(' '); }],
+    [T('تطويل عربي (كشيدة)', 'Arabic kashida'), function (s) { return s.replace(/([\u0628\u062A\u062B\u062C\u062D\u062E\u0633\u0634\u0635\u0636\u0637\u0638\u0639\u063A\u0641\u0642\u0643\u0644\u0645\u0646\u0647\u064A\u0626])(?=[\u0621-\u064A])/g, '$1\u0640\u0640'); }]
+  ];
+  MX.textStyles = STYLES;
+  MX.openStyles = function () {
+    var ta = MX.composer(); var inp = h('textarea', { class: 'mx-in', rows: 2, placeholder: T('اكتب النص هنا', 'Type text here') }); inp.value = ta ? ta.value : '';
+    var out = h('div', { class: 'mx-col' });
+    function render() { out.replaceChildren(); var s = inp.value || T('مرحبا Hello', 'Hello 123'); STYLES.forEach(function (st) { var r = st[1](s); out.append(h('div', { class: 'mx-bm' }, h('div', { class: 'mx-lbl' }, st[0]), h('div', { dir: 'auto', style: 'font-size:16px;word-break:break-word' }, r), h('div', { class: 'mx-row' }, MX.btn(T('أدخل في الشات', 'Insert in chat'), function () { if (ta && ta.value === inp.value) MX.setText(r, r.length); else MX.insert(r); }, 'sm'), MX.btn(T('نسخ', 'Copy'), function () { copyText(r); }, 'sm')))); }); }
+    inp.addEventListener('input', render); MX.modal(T('أنماط الكتابة', 'Text styles'), h('div', { class: 'mx-col' }, inp, out)); render();
+  };
+  MX.addTool({ id: 'styles', group: 'tools', icon: '🔤', ar: 'أنماط الكتابة (عريض، مشطوب، مقلوب، كشيدة…)', en: 'Text styles (bold, strike, flipped, kashida…)', run: MX.openStyles });
+
+  MX.css([
+    '::highlight(mx-find){background:#ffd54a88;color:inherit}',
+    '::highlight(mx-find-cur){background:#ff9800;color:#000}',
+    '.mx-sbar{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2147483200;display:flex;align-items:center;gap:6px;background:var(--popover,#222);border:1px solid var(--border,#444);border-radius:999px;padding:6px 10px;box-shadow:0 8px 28px #0008;width:min(440px,94vw)}',
+    '.mx-tb{position:fixed;z-index:2147483100;display:flex;gap:2px;background:var(--popover,#222);border:1px solid var(--border,#444);border-radius:999px;padding:2px 4px;box-shadow:0 4px 16px #0007}',
+    '.mx-tb button{background:none;border:0;cursor:pointer;font-size:14px;padding:3px 7px;border-radius:999px;color:inherit}.mx-tb button:hover{background:var(--accent,#333)}',
+    '.mx-pick [data-message-bubble]{outline:2px dashed var(--primary,#d4a84b);cursor:pointer}',
+    '.mx-pickbar{position:fixed;bottom:84px;left:50%;transform:translateX(-50%);z-index:2147483300;background:var(--popover,#222);border:1px solid var(--primary,#d4a84b);border-radius:999px;padding:8px 14px;display:flex;gap:10px;align-items:center;font-size:13px}',
+    '.mx-quote{background:var(--muted,#2a2926);border-inline-start:3px solid var(--primary,#d4a84b);padding:10px 12px;border-radius:10px;max-height:30dvh;overflow:auto;white-space:pre-wrap;word-break:break-word}',
+    '.mx-bm{background:var(--muted,#2a2926);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:6px}'
+  ].join('\n'));
+
+  MX.feature('chat.search', 'بحث داخل المحادثة (Ctrl+F) بتظليل النتايج والتنقل بينها', 'In-chat search (Ctrl+F) with highlighted matches and next/prev');
+  MX.feature('msg.hover', 'شريط أدوات يظهر فوق الرسالة (قراءة صوتية، نسخ، مفضلة، المزيد)', 'Hover toolbar on messages (read aloud, copy, bookmark, more)');
+  MX.feature('msg.sheet', 'أدوات الرسالة: نسخ، قراءة صوتية، ترجمة، اقتباس، استخراج الروابط والأرقام، إحصائيات الرسالة', 'Message tools: copy, read aloud, translate, quote, extract links/numbers, stats');
+  MX.feature('msg.pick', 'وضع "اختار رسالة" مناسب للموبايل', 'Pick-a-message mode for touch screens');
+  MX.feature('msg.tts', 'قراءة الرسايل بصوت (عربي أو إنجليزي تلقائي)', 'Read messages aloud (auto Arabic/English)');
+  MX.feature('msg.bookmarks', 'مفضلة الرسايل مع بحث وتصدير', 'Bookmarked messages with search and export');
+  MX.feature('chat.export', 'تصدير المحادثة TXT / HTML / JSON / نسخ / طباعة', 'Export chat as TXT / HTML / JSON / copy / print');
+  MX.feature('snippets', 'ردود جاهزة: احفظ نص واكتب /اسم + مسافة لتوسيعه', 'Quick replies: save text, type /name + space to expand');
+  MX.feature('text.styles', '14 نمط كتابة (عريض، مائل، مشطوب، مقلوب، دوائر، كشيدة عربي…)', '14 text styles (bold, italic, strike, flipped, circled, Arabic kashida…)');
+});
