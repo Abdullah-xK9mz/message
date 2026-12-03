@@ -4912,6 +4912,10 @@ window.__mx && window.__mx.module('utils3', function (MX) {
 MX.feature('uuidx', 'بيعمل معرفات UUID عشوائية للكود والملفات', 'Generates random UUIDs for code and files');
   MX.addTool({ id: 'morsex', group: 'tools', icon: '📡', ar: 'شفرة مورس نص وصوت', en: 'Morse code text & sound', run: morseUi });
 MX.feature('morsex', 'بيحول النص لمورس والعكس مع تشغيله صوتيا', 'Converts text to Morse and back, with audio playback');
+  MX.addTool({ id: 'passgenx', group: 'tools', icon: '🔐', ar: 'مولد كلمات سر قوية', en: 'Strong password generator', run: passUi });
+  MX.feature('passgenx', 'بيعمل باسوردات عشوائية قوية مع مؤشر للقوة', 'Generates strong random passwords with a strength meter');
+  MX.addTool({ id: 'hashx', group: 'tools', icon: '#️⃣', ar: 'بصمة SHA-256 للنصوص', en: 'SHA-256 text fingerprint', run: hashUi });
+  MX.feature('hashx', 'بيحسب بصمة SHA-256 لأي نص محليا على جهازك', 'Computes the SHA-256 fingerprint of any text locally on your device');
 });/* minesweeper, connect four, sliding puzzle, math sprint */
 window.__mx && window.__mx.module('games4', function (MX) {
   var h = MX.h, T = MX.T;
@@ -5349,6 +5353,8 @@ window.__mx && window.__mx.module('fun3', function (MX) {
   MX.feature('decide', 'بيختار عشوائيا بين اختياراتك لما تكون محتار', 'Picks randomly between your options when you cannot decide');
   MX.addTool({ id: 'teamrnd', group: 'fun', icon: '⚽', ar: 'تقسيم الأصحاب لفرق عشوائية', en: 'Random team generator', run: teamsUi });
 MX.feature('teamrnd', 'بيقسم قائمة أسماء لفرق متوازنة عشوائيا', 'Splits a list of names into balanced random teams');
+  MX.addTool({ id: 'typetestx', group: 'games', icon: '⌨', ar: 'اختبار سرعة الكتابة', en: 'Typing speed test', run: typeUi });
+  MX.feature('typetestx', 'بيقيس سرعة كتابتك بالكلمات في الدقيقة والدقة بالعربي والإنجليزي', 'Measures your typing speed (WPM) and accuracy in Arabic and English');
 });/* zakat calculator, loan calculator, fuel calculator, percentage calculator, reading time, random quote */
 window.__mx && window.__mx.module('tools4', function (MX) {
   var h = MX.h, T = MX.T;
