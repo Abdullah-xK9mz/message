@@ -4075,3 +4075,165 @@ window.__mx && window.__mx.module('brain', function (MX) {
   MX.addTool({ id: 'device', group: 'more', icon: '📲', ar: 'معلومات الجهاز والبطارية', en: 'Device & battery info', run: devUi });
   MX.feature('device', 'لوحة معلومات الجهاز: الشاشة والنوى والذاكرة والشبكة والبطارية', 'Device panel: screen, cores, memory, network and battery');
 });
+/* subscriptions, english vocab trainer, study planner */
+window.__mx && window.__mx.module('edu', function (MX) {
+  var h = MX.h, T = MX.T;
+  var E = MX.edu = {};
+
+  /* ---------- subscriptions ---------- */
+  var subs = E.subs = {
+    list: function () { return MX.get('subs.list', []); },
+    save: function (l) { MX.set('subs.list', l); },
+    add: function (name, price, day) { var l = subs.list(); l.push({ n: String(name || ''), p: price || 0, d: day || 1 }); subs.save(l); return l.length; },
+    del: function (i) { var l = subs.list(); l.splice(i, 1); subs.save(l); },
+    monthly: function () { return subs.list().reduce(function (a, x) { return a + x.p; }, 0); },
+    left: function (day) {
+      var now = new Date(), y = now.getFullYear(), m = now.getMonth();
+      var next = new Date(y, m, day);
+      if (next <= now) next = new Date(y, m + 1, day);
+      return Math.ceil((next - now) / 864e5);
+    }
+  };
+  function subsUi() {
+    var body = h('div', { class: 'mx-col' });
+    function render() {
+      body.innerHTML = '';
+      body.appendChild(h('div', { class: 'mx-lbl', style: 'text-align:center;font-size:19px;font-weight:800' },
+        T('إجمالي الشهر: ', 'Monthly total: ') + subs.monthly()));
+      var n = h('input', { class: 'mx-in', placeholder: T('الاشتراك (نتفليكس…)', 'Subscription (Netflix…)'), style: 'flex:2' });
+      var p = h('input', { class: 'mx-in', type: 'number', min: '0', placeholder: T('السعر', 'Price'), style: 'flex:1' });
+      var d = h('input', { class: 'mx-in', type: 'number', min: '1', max: '31', placeholder: T('يوم التجديد', 'Renewal day'), style: 'flex:1' });
+      body.appendChild(h('div', { class: 'mx-row', style: 'flex-wrap:wrap' }, n, p, d,
+        h('button', { type: 'button', class: 'mx-b', onclick: function () { if (n.value.trim()) { subs.add(n.value.trim(), +p.value || 0, +d.value || 1); render(); } } }, T('ضيف', 'Add'))));
+      subs.list().forEach(function (s, i) {
+        var left = subs.left(s.d);
+        body.appendChild(h('div', { class: 'mx-row', style: 'justify-content:space-between' },
+          h('span', { style: 'flex:1' }, '📺 ' + s.n + ' · ' + s.p + ' · ' + T('يتجدد بعد ', 'renews in ') + left + T(' يوم', 'd')),
+          h('button', { type: 'button', class: 'mx-b sm', onclick: function () { subs.del(i); render(); } }, '🗑')));
+      });
+    }
+    render();
+    MX.modal(T('اشتراكاتي 📺', 'My subscriptions 📺'), body);
+  }
+  MX.addTool({ id: 'subs', group: 'prod', icon: '📺', ar: 'تتبع الاشتراكات والتجديدات', en: 'Subscription tracker', run: subsUi });
+  MX.feature('subs', 'سجل اشتراكاتك الشهرية بأسعارها وأيام تجديدها والإجمالي', 'Track monthly subscriptions with prices, renewal countdowns, and a total');
+
+  /* ---------- english vocab ---------- */
+  var vocab = [
+    ['achieve', 'يحقق / ينجز'], ['journey', 'رحلة'], ['habit', 'عادة'], ['brave', 'شجاع'],
+    ['honest', 'صادق / أمين'], ['improve', 'يتحسن / يطور'], ['knowledge', 'معرفة'], ['laugh', 'يضحك'],
+    ['measure', 'يقيس'], ['neighbor', 'جار'], ['opinion', 'رأي'], ['patient', 'صبور'],
+    ['quiet', 'هادئ'], ['remember', 'يتذكر'], ['success', 'نجاح'], ['travel', 'يسافر'],
+    ['useful', 'مفيد'], ['village', 'قرية'], ['weather', 'طقس'], ['wonder', 'يتساءل / عجب'],
+    ['clever', 'ذكي'], ['decide', 'يقرر'], ['enough', 'كفاية'], ['friendly', 'ودود'],
+    ['grateful', 'ممتن'], ['healthy', 'صحي'], ['important', 'مهم'], ['jealous', 'غيور'],
+    ['kind', 'لطيف'], ['lazy', 'كسلان'], ['modern', 'حديث / عصري'], ['nervous', 'متوتر'],
+    ['ordinary', 'عادي'], ['polite', 'مؤدب'], ['quick', 'سريع'], ['rich', 'غني'],
+    ['strange', 'غريب'], ['tiny', 'صغير جدا'], ['unique', 'فريد'], ['winner', 'فائز']
+  ];
+  var vc = E.vocab = {
+    word: function (seed) { return vocab[(seed == null ? (new Date().getFullYear() * 10000 + (new Date().getMonth() + 1) * 100 + new Date().getDate()) : seed) % vocab.length]; },
+    quiz: function () {
+      var w = vocab[Math.floor(Math.random() * vocab.length)];
+      var opts = [w[1]];
+      while (opts.length < 3) { var m = vocab[Math.floor(Math.random() * vocab.length)][1]; if (opts.indexOf(m) === -1) opts.push(m); }
+      for (var i = opts.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = opts[i]; opts[i] = opts[j]; opts[j] = t; }
+      return { w: w[0], opts: opts, c: opts.indexOf(w[1]) };
+    },
+    spell: function () { var w = vocab[Math.floor(Math.random() * vocab.length)]; return { ar: w[1], en: w[0] }; },
+    count: vocab.length
+  };
+  function vocabUi() {
+    var today = vc.word();
+    var card = h('div', { class: 'mx-b', style: 'padding:14px;text-align:center;font-size:18px' },
+      h('b', { style: 'font-size:22px' }, today[0]), h('div', { class: 'mx-lbl' }, today[1]));
+    var body = h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-lbl', style: 'text-align:center' }, T('كلمة النهارده من بنك ', "Today's word from a bank of ") + vocab.length + T(' كلمة', ' words')),
+      card);
+    var qEl = h('div', { style: 'text-align:center;font-size:17px;font-weight:700' });
+    var opts = h('div', { class: 'mx-col', style: 'gap:6px' });
+    var mode = 'quiz';
+    function newQ() {
+      opts.innerHTML = '';
+      if (mode === 'quiz') {
+        var q = vc.quiz();
+        qEl.textContent = T('يعني إيه "', 'What does "') + q.w + '"؟';
+        q.opts.forEach(function (o, i) {
+          opts.appendChild(h('button', { type: 'button', class: 'mx-b', onclick: function () { qEl.textContent = i === q.c ? '✅ ' + T('صح!', 'Right!') : '❌ ' + T('الصح: ', 'Correct: ') + q.opts[q.c]; if (i === q.c) setTimeout(newQ, 900); } }, o));
+        });
+      } else {
+        var s = vc.spell();
+        qEl.textContent = T('اكتبها بالإنجليزي: ', 'Write it in English: ') + s.ar;
+        var inp = h('input', { class: 'mx-in', style: 'text-align:center' });
+        inp.addEventListener('keydown', function (e) {
+          if (e.key !== 'Enter') return;
+          var ok = inp.value.trim().toLowerCase() === s.en;
+          qEl.textContent = ok ? '✅ ' + s.en : '❌ ' + T('الصح: ', 'Correct: ') + s.en;
+          if (ok) setTimeout(newQ, 900);
+        });
+        opts.appendChild(inp);
+        inp.focus();
+      }
+    }
+    body.appendChild(h('div', { class: 'mx-row', style: 'justify-content:center;gap:6px' },
+      h('button', { type: 'button', class: 'mx-b sm', onclick: function () { mode = 'quiz'; newQ(); } }, T('اختبار اختيارات', 'Multiple choice')),
+      h('button', { type: 'button', class: 'mx-b sm', onclick: function () { mode = 'spell'; newQ(); } }, T('تدريب كتابة', 'Spelling'))));
+    body.append(qEl, opts);
+    newQ();
+    MX.modal(T('كلمات إنجليزي 🇬🇧', 'English vocab 🇬🇧'), body);
+  }
+  MX.addTool({ id: 'vocab', group: 'prod', icon: '🇬🇧', ar: 'تدريب كلمات إنجليزي', en: 'English vocab trainer', run: vocabUi });
+  MX.feature('vocab', 'بنك ٤٠ كلمة إنجليزي شائعة: كلمة اليوم + اختبار اختيارات + تدريب كتابة', 'Bank of 40 common English words: word of the day, multiple-choice quiz, spelling drill');
+
+  /* ---------- study planner ---------- */
+  var sp = E.sp = {
+    plan: function () { return MX.get('sp.plan', null); },
+    make: function (subject, examDate, sessions) {
+      var days = Math.max(1, Math.ceil((new Date(examDate + 'T00:00:00') - Date.now()) / 864e5));
+      var per = Math.max(1, Math.ceil(sessions / days));
+      var tasks = [];
+      for (var i = 0; i < sessions; i++) {
+        var d = new Date(Date.now() + Math.floor(i / per) * 864e5).toISOString().slice(0, 10);
+        tasks.push({ d: d, t: T('جلسة ', 'Session ') + (i + 1), done: 0 });
+      }
+      var p = { subject: String(subject || ''), exam: examDate, tasks: tasks };
+      MX.set('sp.plan', p);
+      return p;
+    },
+    toggle: function (i) { var p = sp.plan(); if (p && p.tasks[i]) p.tasks[i].done = p.tasks[i].done ? 0 : 1; MX.set('sp.plan', p); },
+    left: function () {
+      var p = sp.plan(); if (!p) return null;
+      var total = p.tasks.length, done = p.tasks.filter(function (t) { return t.done; }).length;
+      return { total: total, done: done, examIn: Math.ceil((new Date(p.exam + 'T00:00:00') - Date.now()) / 864e5) };
+    },
+    clear: function () { MX.set('sp.plan', null); }
+  };
+  function spUi() {
+    var body = h('div', { class: 'mx-col' });
+    function render() {
+      body.innerHTML = '';
+      var p = sp.plan();
+      if (!p) {
+        var s = h('input', { class: 'mx-in', placeholder: T('المادة', 'Subject') });
+        var d = h('input', { class: 'mx-in', type: 'date' });
+        var n = h('input', { class: 'mx-in', type: 'number', min: '1', max: '60', value: '10', style: 'width:90px', title: T('عدد الجلسات', 'Sessions') });
+        body.append(h('div', { class: 'mx-lbl' }, T('حدد المادة وتاريخ الامتحان وعدد جلسات المذاكرة، والخطة هتتوزع على الأيام الباقية', 'Pick subject, exam date, session count; the plan spreads over the days left')),
+          s, d, h('div', { class: 'mx-row' }, n,
+            h('button', { type: 'button', class: 'mx-b', onclick: function () { if (s.value.trim() && d.value) { sp.make(s.value.trim(), d.value, +n.value || 10); render(); } } }, T('اعمل الخطة', 'Make plan'))));
+        return;
+      }
+      var info = sp.left();
+      body.appendChild(h('div', { class: 'mx-lbl', style: 'text-align:center;font-weight:700' },
+        '📚 ' + p.subject + ' · ' + T('الامتحان بعد ', 'Exam in ') + info.examIn + T(' يوم · ', 'd · ') + info.done + '/' + info.total + T(' جلسة', ' sessions')));
+      p.tasks.forEach(function (t, i) {
+        body.appendChild(h('button', { type: 'button', class: 'mx-b sm', style: 'justify-content:flex-start;text-align:start' + (t.done ? ';opacity:.55;text-decoration:line-through' : ''), onclick: function () { sp.toggle(i); render(); } },
+          (t.done ? '✅ ' : '⬜ ') + t.d + ' · ' + t.t));
+      });
+      body.appendChild(h('button', { type: 'button', class: 'mx-b sm', onclick: function () { sp.clear(); render(); } }, T('خطة جديدة', 'New plan')));
+    }
+    render();
+    MX.modal(T('خطة المذاكرة 📚', 'Study plan 📚'), body);
+  }
+  MX.addTool({ id: 'studyplan', group: 'prod', icon: '📚', ar: 'خطة مذاكرة حتى الامتحان', en: 'Study plan until exam', run: spUi });
+  MX.feature('studyplan', 'خطة مذاكرة بتوزع الجلسات على الأيام الباقية للامتحان مع تعليم المنجز', 'Study plan that spreads sessions over the days until the exam with checkmarks');
+});
