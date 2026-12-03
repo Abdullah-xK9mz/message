@@ -2334,3 +2334,345 @@ window.__mx && window.__mx.module('life', function (MX) {
     MX.modal(T('استطلاع نصي', 'Text poll'), h('div', { class: 'mx-card-b' }, q, o, h('div', { class: 'mx-row' }, MX.btn(T('حطه في الرسالة', 'Insert in message'), function () { try { MX.insert(LF.pollText(q.value, o.value.split('\n'))); } catch (e) { MX.toast(T('اكتب سؤال واختيارين على الأقل', 'Enter a question and at least 2 options')); } }, 'pri')))); }, 'chat');
   MX.feature('textpoll', 'استطلاع نصي بإيموجي أرقام يشتغل في أي محادثة', 'Text poll with emoji numbers that works in any chat');
 });
+/* games: xo, rps, memory, guess, reaction, quiz */
+window.__mx && window.__mx.module('games', function (MX) {
+  var h = MX.h, T = MX.T;
+  var G = MX.games = {};
+
+  /* ---------- XO vs computer ---------- */
+  function xoWinner(b) {
+    var L = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+    for (var i = 0; i < L.length; i++) { var a = L[i]; if (b[a[0]] && b[a[0]] === b[a[1]] && b[a[1]] === b[a[2]]) return b[a[0]]; }
+    for (var j = 0; j < 9; j++) if (!b[j]) return null;
+    return 'D';
+  }
+  function xoAi(b, me, you) {
+    function win(p) { for (var i = 0; i < 9; i++) if (!b[i]) { b[i] = p; var w = xoWinner(b); b[i] = null; if (w === p) return i; } return -1; }
+    var i = win(me); if (i < 0) i = win(you);
+    if (i < 0 && !b[4]) i = 4;
+    if (i < 0) { var c = [0, 2, 6, 8].filter(function (x) { return !b[x]; }); if (c.length) i = c[Math.floor(Math.random() * c.length)]; }
+    if (i < 0) { var e = []; for (var j = 0; j < 9; j++) if (!b[j]) e.push(j); i = e[Math.floor(Math.random() * e.length)]; }
+    return i;
+  }
+  G.xoWinner = xoWinner; G.xoAi = xoAi;
+  function xo() {
+    var sc = MX.get('games.xo', { w: 0, l: 0, d: 0 });
+    var b = [], over = false;
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center;font-weight:700' });
+    var scl = h('div', { class: 'mx-lbl', style: 'text-align:center' });
+    function score() { MX.set('games.xo', sc); scl.textContent = '🏆 ' + sc.w + ' · ❌ ' + sc.l + ' · 🤝 ' + sc.d; }
+    var cells = [];
+    function draw() { cells.forEach(function (c, i) { c.textContent = b[i] || ''; }); }
+    function fin(w) {
+      over = true;
+      if (w === 'X') { sc.w++; st.textContent = T('كسبت! 🎉', 'You win! 🎉'); }
+      else if (w === 'O') { sc.l++; st.textContent = T('الكمبيوتر كسب 🤖', 'Computer wins 🤖'); }
+      else { sc.d++; st.textContent = T('تعادل 🤝', 'Draw 🤝'); }
+      score();
+    }
+    function play(i) {
+      if (over || b[i]) return;
+      b[i] = 'X'; draw();
+      var w = xoWinner(b); if (w) return fin(w);
+      var j = xoAi(b, 'O', 'X'); b[j] = 'O'; draw();
+      w = xoWinner(b); if (w) fin(w); else st.textContent = T('دورك (X)', 'Your turn (X)');
+    }
+    function again() { b = []; over = false; draw(); st.textContent = T('دورك (X)', 'Your turn (X)'); }
+    var grid = h('div', { style: 'display:grid;grid-template-columns:repeat(3,64px);gap:6px;justify-content:center;margin:8px 0' });
+    for (var i = 0; i < 9; i++) (function (i) {
+      var c = h('button', { type: 'button', class: 'mx-b', style: 'height:64px;font-size:26px;padding:0', onclick: function () { play(i); } });
+      cells.push(c); grid.appendChild(c);
+    })(i);
+    st.textContent = T('دورك (X)', 'Your turn (X)'); score();
+    MX.modal('XO ✕⭕', h('div', { class: 'mx-col' }, grid, st, scl, h('button', { type: 'button', class: 'mx-b', onclick: again }, T('جولة جديدة', 'New round'))));
+  }
+  MX.addTool({ id: 'xo', group: 'tools', icon: '✕', ar: 'لعبة XO ضد الكمبيوتر', en: 'Tic-tac-toe vs computer', run: xo });
+  MX.feature('xo', 'لعبة XO ضد كمبيوتر بيعيد وبيصد، مع عدّاد فوز وتعادل وخسارة محفوظ', 'Tic-tac-toe against a blocking computer, with a saved win/draw/loss tally');
+
+  /* ---------- rock paper scissors ---------- */
+  function rps() {
+    var sc = MX.get('games.rps', { w: 0, l: 0, d: 0 });
+    var opts = [[T('حجرة', 'Rock'), '🪨'], [T('ورقة', 'Paper'), '📄'], [T('مقص', 'Scissors'), '✂️']];
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center;font-size:18px;min-height:26px' });
+    var scl = h('div', { class: 'mx-lbl', style: 'text-align:center' });
+    function score() { MX.set('games.rps', sc); scl.textContent = '🏆 ' + sc.w + ' · ❌ ' + sc.l + ' · 🤝 ' + sc.d; }
+    function pick(i) {
+      var j = Math.floor(Math.random() * 3), r;
+      if (i === j) { sc.d++; r = T('تعادل!', 'Draw!'); }
+      else if ((i + 1) % 3 === j) { sc.l++; r = T('خسرت!', 'You lose!'); }
+      else { sc.w++; r = T('كسبت!', 'You win!'); }
+      st.textContent = opts[i][1] + ' × ' + opts[j][1] + ' → ' + r; score();
+    }
+    score();
+    MX.modal(T('حجرة ورقة مقص', 'Rock paper scissors'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-row', style: 'justify-content:center;gap:8px' }, opts.map(function (o, i) {
+        return h('button', { type: 'button', class: 'mx-b', style: 'font-size:24px;height:52px;flex:1', onclick: function () { pick(i); } }, o[1] + ' ' + o[0]);
+      })), st, scl));
+  }
+  MX.addTool({ id: 'rps', group: 'tools', icon: '✂️', ar: 'حجرة ورقة مقص', en: 'Rock paper scissors', run: rps });
+  MX.feature('rps', 'حجرة ورقة مقص ضد الكمبيوتر مع نتيجة محفوظة', 'Rock-paper-scissors against the computer with a saved score');
+
+  /* ---------- memory match ---------- */
+  var memEmo = ['🍉', '⚽', '🚗', '🐱', '🌙', '🎈', '🍕', '🎧'];
+  var mem = G.mem = {
+    state: null,
+    newGame: function () {
+      var d = memEmo.concat(memEmo);
+      for (var i = d.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = d[i]; d[i] = d[j]; d[j] = t; }
+      mem.state = { deck: d, open: [], got: [], moves: 0, lock: false };
+      return mem.state;
+    },
+    flip: function (i) {
+      var s = mem.state; if (!s || s.lock || s.got.indexOf(i) > -1 || s.open.indexOf(i) > -1) return null;
+      s.open.push(i);
+      if (s.open.length === 2) {
+        s.moves++;
+        if (s.deck[s.open[0]] === s.deck[s.open[1]]) { s.got.push(s.open[0], s.open[1]); s.open = []; if (s.got.length === 16) return 'win'; return 'match'; }
+        s.lock = true; return 'miss';
+      }
+      return 'open';
+    },
+    close: function () { if (mem.state) { mem.state.open = []; mem.state.lock = false; } }
+  };
+  function memUi() {
+    mem.newGame();
+    var best = MX.get('games.mem.best', 0);
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center' });
+    var cells = [];
+    function lbl() { var s = mem.state; st.textContent = T('محاولات: ', 'Moves: ') + s.moves + (best ? ' · ' + T('أحسن: ', 'Best: ') + best : ''); }
+    function draw() {
+      var s = mem.state;
+      cells.forEach(function (c, i) {
+        var shown = s.open.indexOf(i) > -1 || s.got.indexOf(i) > -1;
+        c.textContent = shown ? s.deck[i] : '❓';
+        c.disabled = s.got.indexOf(i) > -1;
+      });
+      lbl();
+    }
+    function click(i) {
+      var r = mem.flip(i); draw();
+      if (r === 'miss') setTimeout(function () { mem.close(); draw(); }, 700);
+      if (r === 'win') {
+        var s = mem.state;
+        if (!best || s.moves < best) { best = s.moves; MX.set('games.mem.best', best); }
+        st.textContent = T('خلصت في ', 'Done in ') + s.moves + T(' محاولة! 🎉', ' moves! 🎉');
+      }
+    }
+    var grid = h('div', { style: 'display:grid;grid-template-columns:repeat(4,56px);gap:6px;justify-content:center;margin:8px 0' });
+    for (var i = 0; i < 16; i++) (function (i) {
+      var c = h('button', { type: 'button', class: 'mx-b', style: 'height:56px;font-size:22px;padding:0', onclick: function () { click(i); } });
+      cells.push(c); grid.appendChild(c);
+    })(i);
+    draw();
+    MX.modal(T('لعبة الذاكرة', 'Memory match'), h('div', { class: 'mx-col' }, grid, st,
+      h('button', { type: 'button', class: 'mx-b', onclick: function () { mem.newGame(); draw(); } }, T('لعبة جديدة', 'New game'))));
+  }
+  MX.addTool({ id: 'memgame', group: 'tools', icon: '🃏', ar: 'لعبة الذاكرة (كروت إيموجي)', en: 'Memory match (emoji cards)', run: memUi });
+  MX.feature('memgame', 'لعبة ذاكرة ١٦ كارت إيموجي مع عدّاد محاولات وأحسن نتيجة', '16-card emoji memory game with a move counter and best score');
+
+  /* ---------- guess the number ---------- */
+  var gs = G.guess = {
+    s: null,
+    start: function () { gs.s = { n: 1 + Math.floor(Math.random() * 100), tries: 0, done: false }; return gs.s; },
+    try: function (x) {
+      var s = gs.s; if (!s || s.done) return null;
+      s.tries++;
+      if (x === s.n) { s.done = true; return { r: 'win', tries: s.tries }; }
+      return { r: x < s.n ? 'up' : 'down', tries: s.tries };
+    }
+  };
+  function guessUi() {
+    gs.start();
+    var best = MX.get('games.guess.best', 0);
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center' }, T('خمّن رقم من 1 لـ 100', 'Guess a number from 1 to 100'));
+    var inp = h('input', { class: 'mx-in', type: 'number', min: '1', max: '100', placeholder: '1-100' });
+    function go() {
+      var x = parseInt(inp.value, 10); if (!x) return;
+      var r = gs.try(x); if (!r) return;
+      if (r.r === 'win') {
+        if (!best || r.tries < best) { best = r.tries; MX.set('games.guess.best', best); }
+        st.textContent = T('صح! في ', 'Correct! In ') + r.tries + T(' محاولة 🎉', ' tries 🎉');
+      } else st.textContent = (r.r === 'up' ? T('أعلى ⬆️', 'Higher ⬆️') : T('أقل ⬇️', 'Lower ⬇️')) + ' · ' + r.tries;
+      inp.value = ''; inp.focus();
+    }
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+    MX.modal(T('خمّن الرقم', 'Guess the number'), h('div', { class: 'mx-col' }, st,
+      h('div', { class: 'mx-row' }, inp, h('button', { type: 'button', class: 'mx-b', onclick: go }, T('جرّب', 'Try'))),
+      h('button', { type: 'button', class: 'mx-b sm', onclick: function () { gs.start(); st.textContent = T('رقم جديد، خمّن', 'New number, guess'); } }, T('رقم جديد', 'New number'))));
+  }
+  MX.addTool({ id: 'guess', group: 'tools', icon: '🔢', ar: 'خمّن الرقم من 1 لـ 100', en: 'Guess the number 1-100', run: guessUi });
+  MX.feature('guess', 'لعبة تخمين الرقم مع تلميح أعلى/أقل وأحسن نتيجة', 'Number guessing game with higher/lower hints and best score');
+
+  /* ---------- reaction test ---------- */
+  var react = G.react = {
+    st: 'idle', t0: 0, timer: 0,
+    start: function () {
+      react.st = 'wait';
+      clearTimeout(react.timer);
+      react.timer = setTimeout(function () { react.st = 'go'; react.t0 = Date.now(); if (react.onchange) react.onchange(); }, 800 + Math.random() * 1800);
+      if (react.onchange) react.onchange();
+    },
+    hit: function () {
+      if (react.st === 'wait') { clearTimeout(react.timer); react.st = 'early'; if (react.onchange) react.onchange(); return -1; }
+      if (react.st === 'go') { var ms = Date.now() - react.t0; react.st = 'done'; react.last = ms; if (react.onchange) react.onchange(); return ms; }
+      return null;
+    }
+  };
+  function reactUi() {
+    var best = MX.get('games.react.best', 0);
+    var box = h('button', { type: 'button', class: 'mx-b', style: 'height:120px;font-size:18px;background:#c0392b;color:#fff' }, T('اضغط واستنى الأخضر…', 'Tap and wait for green…'));
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center' }, best ? T('أحسن وقت: ', 'Best: ') + best + 'ms' : '');
+    function paint() {
+      if (react.st === 'wait') { box.style.background = '#c0392b'; box.textContent = T('استنى…', 'Wait…'); }
+      else if (react.st === 'go') { box.style.background = '#27ae60'; box.textContent = T('دوس دلوقتي!', 'Tap NOW!'); }
+      else if (react.st === 'early') { box.style.background = '#c0392b'; box.textContent = T('بدري! اضغط تاني', 'Too early! Tap again'); }
+      else if (react.st === 'done') {
+        box.style.background = '#2980b9'; box.textContent = react.last + 'ms · ' + T('اضغط للإعادة', 'Tap to retry');
+        if (!best || react.last < best) { best = react.last; MX.set('games.react.best', best); }
+        st.textContent = T('أحسن وقت: ', 'Best: ') + best + 'ms';
+      }
+    }
+    react.onchange = paint;
+    box.addEventListener('click', function () {
+      if (react.st === 'idle' || react.st === 'done' || react.st === 'early') react.start();
+      else react.hit();
+      paint();
+    });
+    MX.modal(T('اختبار سرعة رد الفعل', 'Reaction time test'), h('div', { class: 'mx-col' }, box, st));
+  }
+  MX.addTool({ id: 'reaction', group: 'tools', icon: '⚡', ar: 'اختبار سرعة رد الفعل', en: 'Reaction time test', run: reactUi });
+  MX.feature('reaction', 'اختبار رد فعل: دوس لما يخضر ويقيس وقتك بالمللي ثانية مع أحسن نتيجة', 'Reaction test: tap on green, measures your ms and keeps your best');
+
+  /* ---------- math quiz ---------- */
+  var quiz = G.quiz = {
+    s: null,
+    start: function (n) {
+      var qs = [];
+      for (var i = 0; i < (n || 5); i++) {
+        var a = 2 + Math.floor(Math.random() * 12), b = 2 + Math.floor(Math.random() * 12), op = ['+', '-', '×'][Math.floor(Math.random() * 3)];
+        if (op === '-' && b > a) { var t = a; a = b; b = t; }
+        qs.push({ q: a + ' ' + op + ' ' + b, a: op === '+' ? a + b : op === '-' ? a - b : a * b });
+      }
+      quiz.s = { qs: qs, i: 0, ok: 0, done: false };
+      return quiz.s;
+    },
+    answer: function (x) {
+      var s = quiz.s; if (!s || s.done) return null;
+      var right = x === s.qs[s.i].a;
+      if (right) s.ok++;
+      s.i++;
+      if (s.i >= s.qs.length) s.done = true;
+      return { right: right, left: s.qs.length - s.i, done: s.done, score: s.ok };
+    }
+  };
+  function quizUi() {
+    quiz.start(5);
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center;font-size:20px;font-weight:700' });
+    var pr = h('div', { class: 'mx-lbl', style: 'text-align:center' });
+    var inp = h('input', { class: 'mx-in', type: 'number', placeholder: '؟' });
+    function show() {
+      var s = quiz.s;
+      if (s.done) { st.textContent = T('خلصت! نتيجتك ', 'Done! Score ') + s.ok + '/' + s.qs.length; inp.disabled = true; return; }
+      st.textContent = s.qs[s.i].q + ' = ؟';
+      pr.textContent = T('سؤال ', 'Q ') + (s.i + 1) + '/' + s.qs.length + ' · ' + T('صح: ', 'Right: ') + s.ok;
+      inp.value = ''; inp.focus();
+    }
+    function go() { var x = parseInt(inp.value, 10); if (inp.value === '' || isNaN(x)) return; quiz.answer(x); show(); }
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+    show();
+    MX.modal(T('كويز حساب سريع', 'Quick math quiz'), h('div', { class: 'mx-col' }, st, pr,
+      h('div', { class: 'mx-row' }, inp, h('button', { type: 'button', class: 'mx-b', onclick: go }, T('جاوب', 'Answer'))),
+      h('button', { type: 'button', class: 'mx-b sm', onclick: function () { quiz.start(5); inp.disabled = false; show(); } }, T('كويز جديد', 'New quiz'))));
+  }
+  MX.addTool({ id: 'quiz', group: 'tools', icon: '🧮', ar: 'كويز حساب سريع', en: 'Quick math quiz', run: quizUi });
+  MX.feature('quiz', 'كويز حساب 5 أسئلة (جمع وطرح وضرب) مع نتيجة', 'Five-question math quiz (add, subtract, multiply) with a score');
+});
+/* guard: archive seen messages, flag deleted ones */
+window.__mx && window.__mx.module('guard', function (MX) {
+  var h = MX.h, T = MX.T;
+  var store = MX.get('guard', {});
+  var logObs = null, bodyObs = null, curLog = null;
+  function save() {
+    var keys = Object.keys(store);
+    if (keys.length > 20) { keys.sort(function (a, b) { return (store[a][0] && store[a][0].ts || 0) - (store[b][0] && store[b][0].ts || 0); }); while (keys.length > 20) { delete store[keys.shift()]; } }
+    MX.set('guard', store);
+  }
+  function chatKey() { return (MX.chatName && MX.chatName()) || null; }
+  function rec(li) {
+    if (!MX.msgInfo || !li || !li.id) return;
+    var x = MX.msgInfo(li); if (!x) return;
+    var txt = x.text || x.attach; if (!txt) return;
+    var c = chatKey(); if (!c) return;
+    var a = store[c] || (store[c] = []);
+    var old = null;
+    for (var i = 0; i < a.length; i++) if (a[i].id === x.id) { old = a[i]; break; }
+    if (old) { old.del = 0; old.t = txt; return; }
+    a.push({ id: x.id, t: txt, me: x.mine ? 1 : 0, ts: Date.now(), del: 0 });
+    if (a.length > 300) a.splice(0, a.length - 300);
+    save();
+  }
+  function scanAll() { MX.$$('li[id^=message-]').forEach(rec); }
+  function flagRemoved(li) {
+    if (!li || !li.id || li.id.indexOf('message-') !== 0) return;
+    var c = chatKey(); if (!c) return;
+    var a = store[c]; if (!a) return;
+    for (var i = 0; i < a.length; i++) if (a[i].id === li.id && !a[i].del) { a[i].del = 1; save(); MX.toast(T('اتمسحت رسالة — محفوظة في الحارس 🛡', 'A message was deleted — kept in Guard 🛡')); return; }
+  }
+  function attach(log) {
+    if (log === curLog) return;
+    if (logObs) logObs.disconnect();
+    curLog = log;
+    scanAll();
+    logObs = new MutationObserver(function (ms) {
+      ms.forEach(function (m) {
+        Array.prototype.forEach.call(m.addedNodes, function (n) { if (n.nodeType === 1) { if (n.id && n.id.indexOf('message-') === 0) rec(n); n.querySelectorAll && n.querySelectorAll('li[id^=message-]').forEach(rec); } });
+        Array.prototype.forEach.call(m.removedNodes, function (n) { if (n.nodeType === 1) flagRemoved(n); });
+      });
+    });
+    logObs.observe(log, { childList: true, subtree: true });
+  }
+  function boot() {
+    var log = MX.$('[role=log]');
+    if (log) attach(log);
+    if (!bodyObs) bodyObs = new MutationObserver(function () { var l = MX.$('[role=log]'); if (l && l !== curLog) attach(l); if (!l) curLog = null; });
+    bodyObs.observe(document.body, { childList: true, subtree: true });
+  }
+  boot();
+
+  MX.guard = {
+    get: function (c) { return store[c] || []; },
+    chats: function () { return Object.keys(store); },
+    clear: function (c) { if (c) delete store[c]; else MX.set('guard', {}), store = {}; save(); },
+    scan: scanAll
+  };
+
+  function viewer() {
+    var chats = MX.guard.chats();
+    if (!chats.length) return MX.toast(T('لسه مفيش رسايل متسجلة. افتح محادثة الأول.', 'Nothing archived yet. Open a chat first.'));
+    var list = h('div', { class: 'mx-col' });
+    var body = h('div', { class: 'mx-col', style: 'max-height:46vh;overflow:auto' });
+    function show(c) {
+      body.innerHTML = '';
+      var a = MX.guard.get(c);
+      body.appendChild(h('div', { class: 'mx-lbl' }, c + ' · ' + a.length + T(' رسالة مسجلة · ', ' archived · ') + a.filter(function (m) { return m.del; }).length + T(' محذوفة', ' deleted')));
+      a.slice(-120).reverse().forEach(function (m) {
+        var row = h('div', { class: 'mx-row', style: 'border-bottom:1px solid var(--border,#444);padding:5px 2px;gap:6px' },
+          h('span', { style: 'opacity:.6;font-size:11px;min-width:14px' }, m.me ? '📤' : '📥'),
+          h('span', { style: 'flex:1;word-break:break-word;' + (m.del ? 'text-decoration:line-through;opacity:.75' : '') }, m.t),
+          m.del ? h('span', { style: 'color:#e74c3c;font-size:11px;white-space:nowrap' }, T('اتمسحت', 'deleted')) : null);
+        body.appendChild(row);
+      });
+    }
+    chats.forEach(function (c) {
+      list.appendChild(h('button', { type: 'button', class: 'mx-b sm', onclick: function () { show(c); } }, c + ' (' + MX.guard.get(c).length + ')'));
+    });
+    MX.modal(T('الحارس: أرشيف الرسايل', 'Guard: message archive'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-lbl' }, T('بيسجل الرسايل اللي بتشوفها على جهازك بس، وبيحتفظ بأي رسالة اتمسحت.', 'Archives messages you see, on this device only, and keeps any deleted one.')),
+      h('div', { class: 'mx-row', style: 'flex-wrap:wrap;gap:6px' }, list.children ? Array.prototype.slice.call(list.children) : []),
+      body,
+      h('button', { type: 'button', class: 'mx-b sm', onclick: function () { MX.guard.clear(); MX.toast(T('اتمسح الأرشيف', 'Archive cleared')); } }, T('مسح الأرشيف كله', 'Clear whole archive'))));
+    show(chats[chats.length - 1]);
+  }
+  MX.addTool({ id: 'guard', group: 'privacy', icon: '🛡', ar: 'الحارس: أرشيف ورسايل محذوفة', en: 'Guard: archive & deleted messages', run: viewer });
+  MX.feature('guard', 'الحارس: أرشيف تلقائي للرسايل اللي تشوفها، وبيحتفظ بالرسايل المحذوفة ويبلغك لما رسالة تتمسح', 'Guard: auto-archive of messages you see; keeps deleted ones and alerts you when a message is deleted');
+});
