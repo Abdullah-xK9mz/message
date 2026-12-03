@@ -2889,3 +2889,225 @@ window.__mx && window.__mx.module('study', function (MX) {
   MX.addTool({ id: 'homework', group: 'prod', icon: '📓', ar: 'واجباتي بمواعيد التسليم', en: 'Homework with due dates', run: hwUi });
   MX.feature('homework', 'واجبات المدرسة مرتبة بموعد التسليم مع إشارات (فات/النهارده/بكرة)', 'School homework sorted by due date with late/today/tomorrow flags');
 });
+/* 2048, snake, workout log, calories */
+window.__mx && window.__mx.module('more2', function (MX) {
+  var h = MX.h, T = MX.T;
+  var G = MX.games = MX.games || {};
+
+  /* ---------- 2048 ---------- */
+  function slide(row) {
+    var a = row.filter(function (x) { return x; }), score = 0;
+    for (var i = 0; i < a.length - 1; i++) if (a[i] === a[i + 1]) { a[i] *= 2; score += a[i]; a.splice(i + 1, 1); }
+    while (a.length < 4) a.push(0);
+    return { row: a, score: score };
+  }
+  var g48 = G.g2048 = {
+    s: null,
+    newGame: function () {
+      g48.s = { b: [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0], score: 0, over: false, won: false };
+      g48.spawn(); g48.spawn();
+      return g48.s;
+    },
+    spawn: function () {
+      var s = g48.s, empty = [];
+      s.b.forEach(function (v, i) { if (!v) empty.push(i); });
+      if (!empty.length) return false;
+      s.b[empty[Math.floor(Math.random() * empty.length)]] = Math.random() < 0.9 ? 2 : 4;
+      return true;
+    },
+    move: function (dir) { // 0 left 1 right 2 up 3 down
+      var s = g48.s; if (!s || s.over) return false;
+      var old = s.b.join(','), gained = 0;
+      function get(r, c) { return s.b[r * 4 + c]; }
+      function set(r, c, v) { s.b[r * 4 + c] = v; }
+      for (var line = 0; line < 4; line++) {
+        var cells = [];
+        for (var k = 0; k < 4; k++) cells.push(dir === 0 ? get(line, k) : dir === 1 ? get(line, 3 - k) : dir === 2 ? get(k, line) : get(3 - k, line));
+        var res = slide(cells); gained += res.score;
+        for (var m = 0; m < 4; m++) { if (dir === 0) set(line, m, res.row[m]); else if (dir === 1) set(line, 3 - m, res.row[m]); else if (dir === 2) set(m, line, res.row[m]); else set(3 - m, line, res.row[m]); }
+      }
+      if (s.b.join(',') === old) return false;
+      s.score += gained; g48.spawn();
+      if (s.b.indexOf(2048) > -1) s.won = true;
+      var moves = false;
+      s.b.forEach(function (v, i) { if (!v) moves = true; var r = Math.floor(i / 4), c = i % 4; if (c < 3 && s.b[i + 1] === v) moves = true; if (r < 3 && s.b[i + 4] === v) moves = true; });
+      if (!moves) s.over = true;
+      return true;
+    },
+    slide: slide
+  };
+  function g48Ui() {
+    g48.newGame();
+    var best = MX.get('games.2048.best', 0);
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center' });
+    var cells = [];
+    function draw() {
+      var s = g48.s;
+      cells.forEach(function (c, i) {
+        var v = s.b[i];
+        c.textContent = v || '';
+        var shade = v ? Math.min(9, Math.log2(v)) : 0;
+        c.style.background = v ? 'hsl(' + (28 + shade * 9) + ',70%,' + (62 - shade * 3) + '%)' : 'var(--border,#444)';
+        c.style.color = shade > 2 ? '#fff' : 'inherit';
+      });
+      if (s.score > best) { best = s.score; MX.set('games.2048.best', best); }
+      st.textContent = T('النقاط: ', 'Score: ') + s.score + ' · ' + T('أحسن: ', 'Best: ') + best + (s.won ? ' · 🏆' : '') + (s.over ? ' · ' + T('خلصت اللعبة', 'Game over') : '');
+    }
+    function mv(d) { if (g48.move(d)) draw(); }
+    var grid = h('div', { style: 'display:grid;grid-template-columns:repeat(4,60px);gap:6px;justify-content:center;margin:6px 0' });
+    for (var i = 0; i < 16; i++) { var c = h('div', { style: 'height:60px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;border-radius:8px;background:var(--border,#444)' }); cells.push(c); grid.appendChild(c); }
+    var pad = h('div', { class: 'mx-col', style: 'align-items:center;gap:4px' },
+      h('button', { type: 'button', class: 'mx-b', style: 'width:64px', onclick: function () { mv(2); } }, '⬆'),
+      h('div', { class: 'mx-row', style: 'gap:4px' },
+        h('button', { type: 'button', class: 'mx-b', style: 'width:64px', onclick: function () { mv(0); } }, '➡'),
+        h('button', { type: 'button', class: 'mx-b', style: 'width:64px', onclick: function () { mv(3); } }, '⬇'),
+        h('button', { type: 'button', class: 'mx-b', style: 'width:64px', onclick: function () { mv(1); } }, '⬅')));
+    MX.modal('2048', h('div', { class: 'mx-col' }, grid, st, pad,
+      h('button', { type: 'button', class: 'mx-b sm', onclick: function () { g48.newGame(); draw(); } }, T('لعبة جديدة', 'New game'))));
+    draw();
+  }
+  MX.addTool({ id: 'g2048', group: 'tools', icon: '🔢', ar: 'لعبة 2048', en: '2048 game', run: g48Ui });
+  MX.feature('g2048', 'لعبة 2048 بأسهم على الشاشة للموبايل، مع أحسن نتيجة', '2048 with on-screen arrows for mobile, plus a best score');
+
+  /* ---------- snake ---------- */
+  var snk = G.snake = {
+    s: null,
+    newGame: function (n) {
+      n = n || 12;
+      snk.s = { n: n, body: [[5, 5], [5, 4], [5, 3]], d: [0, 1], food: null, dead: false, eaten: 0 };
+      snk.spawn();
+      return snk.s;
+    },
+    spawn: function () {
+      var s = snk.s, free = [];
+      for (var r = 0; r < s.n; r++) for (var c = 0; c < s.n; c++) if (!s.body.some(function (p) { return p[0] === r && p[1] === c; })) free.push([r, c]);
+      if (!free.length) { s.food = null; return; }
+      s.food = free[Math.floor(Math.random() * free.length)];
+    },
+    dir: function (d) {
+      var s = snk.s; if (!s) return;
+      if (s.d[0] === -d[0] && s.d[1] === -d[1]) return; // no reverse
+      s.next = d;
+    },
+    step: function () {
+      var s = snk.s; if (!s || s.dead) return false;
+      if (s.next) { s.d = s.next; s.next = null; }
+      var head = [s.body[0][0] + s.d[0], s.body[0][1] + s.d[1]];
+      if (head[0] < 0 || head[1] < 0 || head[0] >= s.n || head[1] >= s.n || s.body.some(function (p) { return p[0] === head[0] && p[1] === head[1]; })) { s.dead = true; return false; }
+      s.body.unshift(head);
+      if (s.food && head[0] === s.food[0] && head[1] === s.food[1]) { s.eaten++; snk.spawn(); }
+      else s.body.pop();
+      return true;
+    }
+  };
+  function snakeUi() {
+    snk.newGame(12);
+    var best = MX.get('games.snake.best', 0);
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center' });
+    var board = h('div', { style: 'display:grid;grid-template-columns:repeat(12,20px);gap:1px;justify-content:center;margin:6px 0' });
+    var px = [];
+    for (var i = 0; i < 144; i++) { var d = h('div', { style: 'width:20px;height:20px;border-radius:3px;background:var(--border,#3a3a3a)' }); px.push(d); board.appendChild(d); }
+    var alive = true;
+    function draw() {
+      var s = snk.s;
+      px.forEach(function (p) { p.style.background = 'var(--border,#3a3a3a)'; });
+      if (s.food) px[s.food[0] * 12 + s.food[1]].style.background = '#e74c3c';
+      s.body.forEach(function (p, i) { px[p[0] * 12 + p[1]].style.background = i ? '#27ae60' : '#2ecc71'; });
+      if (s.eaten > best) { best = s.eaten; MX.set('games.snake.best', best); }
+      st.textContent = '🍎 ' + s.eaten + ' · ' + T('أحسن: ', 'Best: ') + best + (s.dead ? ' · ' + T('خسرت! اضغط جديد', 'Dead! Tap new') : '');
+    }
+    var iv = setInterval(function () { if (!document.body.contains(board)) { clearInterval(iv); return; } if (snk.step()) draw(); else draw(); }, 220);
+    function key(e) { var k = e.key; if (k === 'ArrowUp') snk.dir([-1, 0]); else if (k === 'ArrowDown') snk.dir([1, 0]); else if (k === 'ArrowLeft') snk.dir([0, -1]); else if (k === 'ArrowRight') snk.dir([0, 1]); }
+    document.addEventListener('keydown', key);
+    var pad = h('div', { class: 'mx-col', style: 'align-items:center;gap:4px' },
+      h('button', { type: 'button', class: 'mx-b', style: 'width:56px', onclick: function () { snk.dir([-1, 0]); } }, '⬆'),
+      h('div', { class: 'mx-row', style: 'gap:4px' },
+        h('button', { type: 'button', class: 'mx-b', style: 'width:56px', onclick: function () { snk.dir([0, 1]); } }, '➡'),
+        h('button', { type: 'button', class: 'mx-b', style: 'width:56px', onclick: function () { snk.dir([1, 0]); } }, '⬇'),
+        h('button', { type: 'button', class: 'mx-b', style: 'width:56px', onclick: function () { snk.dir([0, -1]); } }, '⬅')));
+    MX.modal(T('لعبة الثعبان', 'Snake'), h('div', { class: 'mx-col' }, board, st, pad,
+      h('button', { type: 'button', class: 'mx-b sm', onclick: function () { snk.newGame(12); draw(); } }, T('جديد', 'New'))));
+    draw();
+  }
+  MX.addTool({ id: 'snakeg', group: 'tools', icon: '🐍', ar: 'لعبة الثعبان', en: 'Snake game', run: snakeUi });
+  MX.feature('snakeg', 'لعبة الثعبان بأزرار على الشاشة وأسهم الكيبورد، مع أحسن نتيجة', 'Snake with on-screen buttons and arrow keys, plus a best score');
+
+  /* ---------- workout log ---------- */
+  var gym = MX.gym = {
+    list: function () { return MX.get('gym.log', []); },
+    save: function (l) { MX.set('gym.log', l); },
+    add: function (name, sets, reps, kg) { var l = gym.list(); l.push({ d: new Date().toISOString().slice(0, 10), n: String(name || ''), s: sets || 0, r: reps || 0, k: kg || 0 }); gym.save(l); return l.length; },
+    del: function (i) { var l = gym.list(); l.splice(i, 1); gym.save(l); },
+    pr: function (name) {
+      var best = 0;
+      gym.list().forEach(function (e) { if (e.n === name && e.k > best) best = e.k; });
+      return best;
+    }
+  };
+  function gymUi() {
+    var body = h('div', { class: 'mx-col' });
+    function render() {
+      body.innerHTML = '';
+      var n = h('input', { class: 'mx-in', placeholder: T('التمرين (مثال: عقلة)', 'Exercise (e.g. pull-ups)'), style: 'flex:2' });
+      var s = h('input', { class: 'mx-in', type: 'number', min: '0', placeholder: T('مجموعات', 'Sets'), style: 'flex:1' });
+      var r = h('input', { class: 'mx-in', type: 'number', min: '0', placeholder: T('عدات', 'Reps'), style: 'flex:1' });
+      var k = h('input', { class: 'mx-in', type: 'number', min: '0', placeholder: 'kg', style: 'flex:1' });
+      body.appendChild(h('div', { class: 'mx-row', style: 'flex-wrap:wrap' }, n, s, r, k,
+        h('button', { type: 'button', class: 'mx-b', onclick: function () { if (n.value.trim()) { gym.add(n.value.trim(), +s.value || 0, +r.value || 0, +k.value || 0); render(); } } }, T('سجّل', 'Log'))));
+      var l = gym.list();
+      if (!l.length) body.appendChild(h('div', { class: 'mx-lbl' }, T('مفيش تمارين مسجلة', 'No workouts logged')));
+      l.slice().reverse().slice(0, 30).forEach(function (e) {
+        var i = l.indexOf(e);
+        var pr = e.k && e.k >= gym.pr(e.n) && e.k > 0 ? ' 🏆' : '';
+        body.appendChild(h('div', { class: 'mx-row', style: 'justify-content:space-between' },
+          h('span', { style: 'flex:1' }, e.d + ' · ' + e.n + ': ' + e.s + '×' + e.r + (e.k ? ' ×' + e.k + 'kg' : '') + pr),
+          h('button', { type: 'button', class: 'mx-b sm', onclick: function () { gym.del(i); render(); } }, '🗑')));
+      });
+    }
+    render();
+    MX.modal(T('سجل الجيم', 'Workout log'), body);
+  }
+  MX.addTool({ id: 'gym', group: 'prod', icon: '🏋', ar: 'سجل الجيم (تمارين وأوزان)', en: 'Workout log (exercises & weights)', run: gymUi });
+  MX.feature('gym', 'سجل تمارينك (مجموعات وعدات وأوزان) مع 🏆 على أعلى وزن لكل تمرين', 'Log workouts (sets, reps, weight) with a trophy on each exercise PR');
+
+  /* ---------- calories ---------- */
+  var cal = MX.cal = {
+    log: function () { return MX.get('cal.log', {}); },
+    save: function (l) { MX.set('cal.log', l); },
+    add: function (item, kcal) {
+      var d = new Date().toISOString().slice(0, 10);
+      var l = cal.log(); (l[d] = l[d] || []).push({ n: String(item || ''), k: kcal || 0 }); cal.save(l);
+      return l[d].reduce(function (a, x) { return a + x.k; }, 0);
+    },
+    today: function () { var l = cal.log()[new Date().toISOString().slice(0, 10)] || []; return { items: l, total: l.reduce(function (a, x) { return a + x.k; }, 0) }; },
+    del: function (i) { var d = new Date().toISOString().slice(0, 10); var l = cal.log(); if (l[d]) l[d].splice(i, 1); cal.save(l); }
+  };
+  function calUi() {
+    var body = h('div', { class: 'mx-col' });
+    var goal = MX.get('cal.goal', 2000);
+    function render() {
+      body.innerHTML = '';
+      var t = cal.today();
+      var goalIn = h('input', { class: 'mx-in', type: 'number', value: String(goal), style: 'width:90px' });
+      goalIn.addEventListener('change', function () { goal = +goalIn.value || 2000; MX.set('cal.goal', goal); render(); });
+      body.appendChild(h('div', { class: 'mx-row', style: 'justify-content:center;align-items:center;gap:6px' },
+        h('b', { style: 'font-size:20px' }, String(t.total)), h('span', { class: 'mx-lbl' }, '/'), goalIn, h('span', { class: 'mx-lbl' }, 'kcal')));
+      var pct = Math.min(100, Math.round(100 * t.total / goal));
+      body.appendChild(h('div', { style: 'height:8px;background:var(--border,#444);border-radius:4px;overflow:hidden' },
+        h('div', { style: 'height:100%;width:' + pct + '%;background:' + (t.total > goal ? '#e74c3c' : '#27ae60') })));
+      var n = h('input', { class: 'mx-in', placeholder: T('الأكلة', 'Food'), style: 'flex:2' });
+      var k = h('input', { class: 'mx-in', type: 'number', min: '0', placeholder: 'kcal', style: 'flex:1' });
+      body.appendChild(h('div', { class: 'mx-row' }, n, k,
+        h('button', { type: 'button', class: 'mx-b', onclick: function () { if (n.value.trim() && +k.value > 0) { cal.add(n.value.trim(), +k.value); render(); } } }, T('ضيف', 'Add'))));
+      t.items.forEach(function (x, i) {
+        body.appendChild(h('div', { class: 'mx-row', style: 'justify-content:space-between' },
+          h('span', { style: 'flex:1' }, x.n + ' · ' + x.k),
+          h('button', { type: 'button', class: 'mx-b sm', onclick: function () { cal.del(i); render(); } }, '🗑')));
+      });
+    }
+    render();
+    MX.modal(T('سعرات النهارده', "Today's calories"), body);
+  }
+  MX.addTool({ id: 'calories', group: 'prod', icon: '🍎', ar: 'عدّاد سعرات اليوم', en: 'Daily calorie counter', run: calUi });
+  MX.feature('calories', 'عدّاد سعرات يومي بهدف قابل للتعديل وشريط يحمر لو عديته', 'Daily calorie counter with an adjustable goal and a bar that turns red past it');
+});
