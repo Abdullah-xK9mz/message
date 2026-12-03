@@ -4533,3 +4533,387 @@ window.__mx && window.__mx.module('games3', function (MX) {
   MX.addTool({ id: 'flags', group: 'tools', icon: '🏳', ar: 'خمّن علم الدولة', en: 'Guess the flag', run: flagsUi });
   MX.feature('flags', 'كويز أعلام ٢٠ دولة (٨ في الجولة) بثلاث اختيارات', 'Flag quiz covering 20 countries, 8 per round, three choices');
 });
+/* password generator, stopwatch, encoders, hash, uuid, text effects, unit converter, morse, dice, date tools, tip calc, color lab */
+window.__mx && window.__mx.module('utils3', function (MX) {
+  var h = MX.h, T = MX.T;
+  var U = MX.utils3 = {};
+
+  /* ---------- password generator ---------- */
+  var SETS = { lower: 'abcdefghjkmnpqrstuvwxyz', upper: 'ABCDEFGHJKMNPQRSTUVWXYZ', digit: '23456789', sym: '!@#$%&*?+-=' };
+  U.pass = {};
+  U.pass.gen = function (len, opts) {
+    len = Math.max(4, Math.min(64, len | 0 || 16));
+    opts = opts || {};
+    var pool = '', need = [];
+    ['lower', 'upper', 'digit', 'sym'].forEach(function (k) {
+      if (opts[k] !== false) { pool += SETS[k]; need.push(SETS[k]); }
+    });
+    if (!pool) pool = SETS.lower, need = [SETS.lower];
+    var rnd = new Uint32Array(len), out = [];
+    (crypto.getRandomValues ? crypto.getRandomValues(rnd) : rnd.map(function () { return Math.random() * 4e9; }));
+    for (var i = 0; i < len; i++) out.push(pool[rnd[i] % pool.length]);
+    need.forEach(function (s, i) { if (i < len) out[i] = s[rnd[(i * 7 + 3) % len] % s.length]; });
+    for (var j = out.length - 1; j > 0; j--) { var k2 = rnd[j] % (j + 1), t2 = out[j]; out[j] = out[k2]; out[k2] = t2; }
+    return out.join('');
+  };
+  U.pass.strength = function (p) {
+    var s = 0;
+    if (p.length >= 12) s += 2; else if (p.length >= 8) s++;
+    if (/[a-z]/.test(p) && /[A-Z]/.test(p)) s++;
+    if (/\d/.test(p)) s++;
+    if (/[^a-zA-Z0-9]/.test(p)) s++;
+    return Math.min(4, s);
+  };
+  function passUi() {
+    var len = h('input', { class: 'mx-in', type: 'number', value: '16', min: '4', max: '64', style: 'width:80px' });
+    var out = h('div', { class: 'mx-lbl', style: 'font-family:monospace;font-size:18px;text-align:center;word-break:break-all;min-height:26px;user-select:all' });
+    var bar = h('div', { style: 'height:6px;border-radius:3px;background:#333;transition:background .3s' });
+    function go() {
+      var p = U.pass.gen(+len.value || 16, {});
+      out.textContent = p;
+      var st = U.pass.strength(p);
+      bar.style.background = ['#e5484d', '#e5484d', '#e5a50a', '#8bc34a', '#30a46c'][st];
+      bar.style.width = ((st + 1) * 20) + '%';
+      return p;
+    }
+    MX.modal(T('مولد باسورد 🔐', 'Password generator 🔐'), h('div', { class: 'mx-col' },
+      out, h('div', { style: 'background:#222;border-radius:4px;overflow:hidden' }, bar),
+      h('div', { class: 'mx-row', style: 'justify-content:center;gap:6px' }, len,
+        h('button', { type: 'button', class: 'mx-b', onclick: go }, T('ولد 🎲', 'Generate 🎲')),
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () { var p = go(); MX.insert(p); } }, T('للرسالة', 'To message')))));
+    go();
+  }
+  MX.addTool({ id: 'passgen', group: 'tools', icon: '🔐', ar: 'مولد كلمات سر قوية', en: 'Strong password generator', run: passUi });
+  MX.feature('passgen', 'بيعمل باسوردات عشوائية قوية مع مؤشر للقوة', 'Generates strong random passwords with a strength meter');
+
+  /* ---------- stopwatch ---------- */
+  U.sw = { t0: 0, acc: 0, laps: [], running: false };
+  U.sw.start = function (now) { if (!U.sw.running) { U.sw.running = true; U.sw.t0 = now == null ? Date.now() : now; } };
+  U.sw.stop = function (now) { if (U.sw.running) { U.sw.acc += (now == null ? Date.now() : now) - U.sw.t0; U.sw.running = false; } return U.sw.acc; };
+  U.sw.elapsed = function (now) { return U.sw.acc + (U.sw.running ? (now == null ? Date.now() : now) - U.sw.t0 : 0); };
+  U.sw.lap = function (now) { var e = U.sw.elapsed(now); U.sw.laps.push(e); return e; };
+  U.sw.reset = function () { U.sw.t0 = 0; U.sw.acc = 0; U.sw.laps = []; U.sw.running = false; };
+  U.sw.fmt = function (ms) {
+    ms = Math.max(0, ms | 0);
+    var m = Math.floor(ms / 60000), s = Math.floor(ms / 1000) % 60, c = Math.floor(ms / 10) % 100;
+    return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s + '.' + (c < 10 ? '0' : '') + c;
+  };
+  function swUi() {
+    var disp = h('div', { class: 'mx-lbl', style: 'font-size:34px;font-family:monospace;text-align:center' }, '00:00.00');
+    var laps = h('div', { class: 'mx-col', style: 'gap:4px;max-height:24vh;overflow:auto' });
+    var iv = null;
+    var b1 = h('button', { type: 'button', class: 'mx-b', style: 'flex:1', onclick: function () {
+      if (U.sw.running) { U.sw.stop(); clearInterval(iv); iv = null; b1.textContent = T('كمل ▶', 'Resume ▶'); }
+      else { U.sw.start(); b1.textContent = T('وقف ⏸', 'Pause ⏸'); iv = setInterval(tick, 33); }
+    } }, T('ابدأ ▶', 'Start ▶'));
+    function tick() { disp.textContent = U.sw.fmt(U.sw.elapsed()); }
+    MX.modal(T('ساعة إيقاف ⏱', 'Stopwatch ⏱'), h('div', { class: 'mx-col' },
+      disp,
+      h('div', { class: 'mx-row', style: 'gap:6px' },
+        b1,
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () {
+          var e = U.sw.lap(); var n = U.sw.laps.length;
+          laps.insertBefore(h('div', { class: 'mx-lbl', style: 'text-align:center' }, '#' + n + ' · ' + U.sw.fmt(e)), laps.firstChild);
+        } }, T('لفة', 'Lap')),
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () { U.sw.reset(); clearInterval(iv); iv = null; disp.textContent = '00:00.00'; laps.innerHTML = ''; b1.textContent = T('ابدأ ▶', 'Start ▶'); } }, T('صفر', 'Reset'))),
+      laps));
+  }
+  MX.addTool({ id: 'swatch', group: 'tools', icon: '⏱', ar: 'ساعة إيقاف مع لفات', en: 'Stopwatch with laps', run: swUi });
+  MX.feature('swatch', 'ساعة إيقاف بدقة عشر الثانية مع تسجيل اللفات', 'Stopwatch with centisecond precision and lap recording');
+
+  /* ---------- encoders ---------- */
+  U.enc = {};
+  U.enc.b64e = function (s) { return btoa(unescape(encodeURIComponent(s))); };
+  U.enc.b64d = function (s) { try { return decodeURIComponent(escape(atob(String(s).trim()))); } catch (e) { return null; } };
+  U.enc.urle = function (s) { return encodeURIComponent(s); };
+  U.enc.urld = function (s) { try { return decodeURIComponent(s); } catch (e) { return null; } };
+  U.enc.sha256 = function (s) {
+    if (!crypto.subtle) return Promise.resolve(null);
+    return crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)).then(function (b) {
+      return Array.from(new Uint8Array(b)).map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    });
+  };
+  function encUi() {
+    var inp = h('textarea', { class: 'mx-in', rows: '3', style: 'width:100%', placeholder: T('اكتب النص…', 'Type text…') });
+    var out = h('div', { class: 'mx-lbl', style: 'word-break:break-all;min-height:24px;text-align:center;user-select:all' });
+    function btn(label, fn) { return h('button', { type: 'button', class: 'mx-b sm', style: 'flex:1', onclick: function () { var r = fn(inp.value); out.textContent = r == null ? T('مش ممكن فك التشفير ده', 'Cannot decode that') : r; } }, label); }
+    MX.modal(T('تشفير وفك 🔄', 'Encode & decode 🔄'), h('div', { class: 'mx-col' },
+      inp, out,
+      h('div', { class: 'mx-row', style: 'gap:6px' }, btn('Base64 ⬇', U.enc.b64e), btn('Base64 ⬆', U.enc.b64d)),
+      h('div', { class: 'mx-row', style: 'gap:6px' }, btn('URL ⬇', U.enc.urle), btn('URL ⬆', U.enc.urld)),
+      h('button', { type: 'button', class: 'mx-b sm', onclick: function () { MX.insert(out.textContent); MX.toast(T('اتنسخ للرسالة', 'Copied to message')); } }, T('انسخ الناتج للرسالة', 'Copy result to message'))));
+  }
+  MX.addTool({ id: 'encdec', group: 'tools', icon: '🔄', ar: 'تشفير وفك Base64 وURL', en: 'Base64 & URL encode/decode', run: encUi });
+  MX.feature('encdec', 'بيحول النصوص من ولـ Base64 وURL encoding', 'Converts text to and from Base64 and URL encoding');
+
+  /* ---------- hash ---------- */
+  function hashUi() {
+    var inp = h('textarea', { class: 'mx-in', rows: '3', style: 'width:100%', placeholder: T('اكتب النص…', 'Type text…') });
+    var out = h('div', { class: 'mx-lbl', style: 'word-break:break-all;font-family:monospace;font-size:11px;text-align:center;user-select:all' });
+    MX.modal(T('بصمة SHA-256 #️⃣', 'SHA-256 fingerprint #️⃣'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-lbl' }, T('بتحسب البصمة الرقمية للنص (مفيدة للمقارنة والتحقق)', 'Computes the text fingerprint (useful for comparison and verification)')),
+      inp, out,
+      h('button', { type: 'button', class: 'mx-b', onclick: function () {
+        out.textContent = '…';
+        U.enc.sha256(inp.value).then(function (r) { out.textContent = r || T('غير مدعوم في المتصفح ده', 'Not supported in this browser'); });
+      } }, T('احسب', 'Compute'))));
+  }
+  MX.addTool({ id: 'hash', group: 'tools', icon: '#️⃣', ar: 'بصمة SHA-256 للنصوص', en: 'SHA-256 text fingerprint', run: hashUi });
+  MX.feature('hash', 'بيحسب بصمة SHA-256 لأي نص محليا على جهازك', 'Computes the SHA-256 fingerprint of any text locally on your device');
+
+  /* ---------- uuid ---------- */
+  U.uuid = function () {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    var b = new Uint8Array(16); crypto.getRandomValues(b);
+    b[6] = (b[6] & 15) | 64; b[8] = (b[8] & 63) | 128;
+    var hx = Array.from(b).map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join('');
+    return hx.slice(0, 8) + '-' + hx.slice(8, 12) + '-' + hx.slice(12, 16) + '-' + hx.slice(16, 20) + '-' + hx.slice(20);
+  };
+  function uuidUi() {
+    var out = h('div', { class: 'mx-lbl', style: 'font-family:monospace;font-size:15px;text-align:center;word-break:break-all;user-select:all' });
+    function go() { out.textContent = U.uuid(); }
+    MX.modal(T('مولد UUID 🆔', 'UUID generator 🆔'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-lbl' }, T('معرف عشوائي فريد عالميا، بيتعمل على جهازك', 'A globally unique random ID, made on your device')),
+      out,
+      h('div', { class: 'mx-row', style: 'justify-content:center;gap:6px' },
+        h('button', { type: 'button', class: 'mx-b', onclick: go }, T('واحد تاني 🎲', 'Another 🎲')),
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () { MX.insert(out.textContent); } }, T('للرسالة', 'To message')))));
+    go();
+  }
+  MX.addTool({ id: 'uuid', group: 'tools', icon: '🆔', ar: 'مولد معرفات UUID', en: 'UUID generator', run: uuidUi });
+  MX.feature('uuid', 'بيعمل معرفات UUID عشوائية للكود والملفات', 'Generates random UUIDs for code and files');
+
+  /* ---------- text effects ---------- */
+  U.textfx = {
+    upper: function (s) { return s.toUpperCase(); },
+    lower: function (s) { return s.toLowerCase(); },
+    title: function (s) { return s.replace(/[a-zA-ZÀ-ɏ]+/g, function (w) { return w[0].toUpperCase() + w.slice(1).toLowerCase(); }); },
+    reverse: function (s) { return Array.from(s).reverse().join(''); },
+    words: function (s) { var m = s.trim().match(/\S+/g); return m ? m.length : 0; },
+    chars: function (s) { return Array.from(s).length; }
+  };
+  function fxUi() {
+    var inp = h('textarea', { class: 'mx-in', rows: '3', style: 'width:100%', placeholder: T('اكتب النص…', 'Type text…') });
+    var out = h('div', { class: 'mx-lbl', style: 'word-break:break-all;min-height:24px;text-align:center;user-select:all' });
+    var cnt = h('div', { class: 'mx-lbl', style: 'opacity:.7;text-align:center' });
+    function upd() { cnt.textContent = U.textfx.words(inp.value) + ' ' + T('كلمة', 'words') + ' · ' + U.textfx.chars(inp.value) + ' ' + T('حرف', 'chars'); }
+    inp.addEventListener('input', upd); upd();
+    function btn(label, fn) { return h('button', { type: 'button', class: 'mx-b sm', style: 'flex:1', onclick: function () { out.textContent = fn(inp.value); } }, label); }
+    MX.modal(T('تأثيرات النص ✨', 'Text effects ✨'), h('div', { class: 'mx-col' },
+      inp, cnt, out,
+      h('div', { class: 'mx-row', style: 'gap:6px' }, btn('ABC', U.textfx.upper), btn('abc', U.textfx.lower), btn('Abc', U.textfx.title), btn(T('عكس', 'Flip'), U.textfx.reverse)),
+      h('button', { type: 'button', class: 'mx-b sm', onclick: function () { if (out.textContent) { MX.insert(out.textContent); MX.toast(T('اتنسخ للرسالة', 'Copied to message')); } } }, T('انسخ الناتج للرسالة', 'Copy result to message'))));
+  }
+  MX.addTool({ id: 'textfx', group: 'tools', icon: '✨', ar: 'تأثيرات وعدّ النصوص', en: 'Text effects & counter', run: fxUi });
+  MX.feature('textfx', 'كابيتال وسمول وعكس النص مع عداد كلمات وحروف', 'Upper/lower/title case and reverse text with word & character counters');
+
+  /* ---------- unit converter ---------- */
+  U.conv = {
+    km_mi: function (v) { return v * 0.621371; }, mi_km: function (v) { return v * 1.60934; },
+    kg_lb: function (v) { return v * 2.20462; }, lb_kg: function (v) { return v * 0.453592; },
+    c_f: function (v) { return v * 9 / 5 + 32; }, f_c: function (v) { return (v - 32) * 5 / 9; },
+    cm_in: function (v) { return v / 2.54; }, in_cm: function (v) { return v * 2.54; },
+    l_gal: function (v) { return v * 0.264172; }, gal_l: function (v) { return v * 3.78541; }
+  };
+  var UNITS = [
+    ['km_mi', T('كم ← ميل', 'km to mi')], ['mi_km', T('ميل ← كم', 'mi to km')],
+    ['kg_lb', T('كجم ← رطل', 'kg to lb')], ['lb_kg', T('رطل ← كجم', 'lb to kg')],
+    ['c_f', T('مئوية ← فهرنهايت', '°C to °F')], ['f_c', T('فهرنهايت ← مئوية', '°F to °C')],
+    ['cm_in', T('سم ← بوصة', 'cm to in')], ['in_cm', T('بوصة ← سم', 'in to cm')],
+    ['l_gal', T('لتر ← جالون', 'L to gal')], ['gal_l', T('جالون ← لتر', 'gal to L')]
+  ];
+  function convUi() {
+    var sel = h('select', { class: 'mx-in' });
+    UNITS.forEach(function (u) { sel.appendChild(h('option', { value: u[0] }, u[1])); });
+    var inp = h('input', { class: 'mx-in', type: 'number', value: '1', style: 'width:110px' });
+    var out = h('div', { class: 'mx-lbl', style: 'font-size:20px;text-align:center;min-height:26px' });
+    function go() { var v = parseFloat(inp.value); out.textContent = isNaN(v) ? '—' : (+U.conv[sel.value](v).toFixed(4)).toLocaleString('en'); }
+    sel.addEventListener('change', go); inp.addEventListener('input', go);
+    MX.modal(T('محول الوحدات 📐', 'Unit converter 📐'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-row', style: 'justify-content:center;gap:6px' }, sel, inp), out));
+    go();
+  }
+  MX.addTool({ id: 'convert', group: 'tools', icon: '📐', ar: 'محول الوحدات', en: 'Unit converter', run: convUi });
+  MX.feature('convert', 'بيحول بين الوحدات الشائعة: مسافات وأوزان وحرارة وأحجام', 'Converts common units: distances, weights, temperature, volumes');
+
+  /* ---------- morse ---------- */
+  var MORSE = { a: '.-', b: '-...', c: '-.-.', d: '-..', e: '.', f: '..-.', g: '--.', h: '....', i: '..', j: '.---', k: '-.-', l: '.-..', m: '--', n: '-.', o: '---', p: '.--.', q: '--.-', r: '.-.', s: '...', t: '-', u: '..-', v: '...-', w: '.--', x: '-..-', y: '-.--', z: '--..', '0': '-----', '1': '.----', '2': '..---', '3': '...--', '4': '....-', '5': '.....', '6': '-....', '7': '--...', '8': '---..', '9': '----.', '.': '.-.-.-', ',': '--..--', '?': '..--..', '!': '-.-.--' };
+  var RMORSE = {}; Object.keys(MORSE).forEach(function (k) { RMORSE[MORSE[k]] = k; });
+  U.morse = {
+    enc: function (s) { return Array.from(s.toLowerCase()).map(function (c) { return c === ' ' ? '/' : (MORSE[c] || ''); }).filter(function (x) { return x !== ''; }).join(' '); },
+    dec: function (s) {
+      return s.trim().split(/\s+/).map(function (w) { return w === '/' ? ' ' : (RMORSE[w] || null); }).join('');
+    }
+  };
+  function morseUi() {
+    var inp = h('textarea', { class: 'mx-in', rows: '3', style: 'width:100%', placeholder: 'sos hello 123' });
+    var out = h('div', { class: 'mx-lbl', style: 'word-break:break-all;font-size:17px;text-align:center;min-height:26px;user-select:all' });
+    MX.modal(T('شفرة مورس 📡', 'Morse code 📡'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-lbl' }, T('حروف إنجليزي وأرقام بس', 'English letters and digits only')),
+      inp, out,
+      h('div', { class: 'mx-row', style: 'gap:6px;justify-content:center' },
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () { out.textContent = U.morse.enc(inp.value); } }, T('شفر ⬇', 'Encode ⬇')),
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () { var r = U.morse.dec(inp.value); out.textContent = r.indexOf('null') > -1 ? T('شفرة غير صالحة', 'Invalid code') : r; } }, T('فك ⬆', 'Decode ⬆')),
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () {
+          var code = U.morse.enc(inp.value); if (!code || !MX.audio || !MX.audio.ok) return;
+          var t = 0;
+          code.split('').forEach(function (c) {
+            if (c === '.') { setTimeout(function () { MX.audio.play(700, 0.07); }, t); t += 120; }
+            else if (c === '-') { setTimeout(function () { MX.audio.play(700, 0.2); }, t); t += 280; }
+            else t += 200;
+          });
+        } }, T('اسمع 🔊', 'Play 🔊')),
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () { if (out.textContent) MX.insert(out.textContent); } }, T('للرسالة', 'To message')))));
+  }
+  MX.addTool({ id: 'morse', group: 'tools', icon: '📡', ar: 'شفرة مورس نص وصوت', en: 'Morse code text & sound', run: morseUi });
+  MX.feature('morse', 'بيحول النص لمورس والعكس مع تشغيله صوتيا', 'Converts text to Morse and back, with audio playback');
+
+  /* ---------- dice & random ---------- */
+  U.rng = {
+    int: function (min, max) { var b = new Uint32Array(1); crypto.getRandomValues(b); return min + b[0] % (max - min + 1); },
+    dice: function (n, sides) { var r = []; for (var i = 0; i < Math.max(1, Math.min(20, n | 0 || 1)); i++) r.push(U.rng.int(1, Math.max(2, sides | 0 || 6))); return r; },
+    coin: function () { return U.rng.int(0, 1) === 1; },
+    pick: function (arr) { return arr.length ? arr[U.rng.int(0, arr.length - 1)] : null; }
+  };
+  function diceUi() {
+    var n = h('input', { class: 'mx-in', type: 'number', value: '1', min: '1', max: '20', style: 'width:70px' });
+    var sides = h('input', { class: 'mx-in', type: 'number', value: '6', min: '2', max: '100', style: 'width:70px' });
+    var out = h('div', { class: 'mx-lbl', style: 'font-size:26px;text-align:center;min-height:34px' });
+    MX.modal(T('نرد وعشوائي 🎲', 'Dice & random 🎲'), h('div', { class: 'mx-col' },
+      out,
+      h('div', { class: 'mx-row', style: 'justify-content:center;gap:6px;align-items:center' },
+        n, h('span', { class: 'mx-lbl' }, '🎲'), sides,
+        h('button', { type: 'button', class: 'mx-b', onclick: function () {
+          var r = U.rng.dice(+n.value, +sides.value);
+          out.textContent = r.join('  ') + (r.length > 1 ? '  =  ' + r.reduce(function (a, b) { return a + b; }, 0) : '');
+        } }, T('ارم', 'Roll'))),
+      h('div', { class: 'mx-row', style: 'justify-content:center;gap:6px' },
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () { out.textContent = U.rng.coin() ? T('صورة 🪙', 'Heads 🪙') : T('كتابة 🪙', 'Tails 🪙'); } }, T('عملة', 'Flip coin')),
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () { out.textContent = U.rng.int(1, 100); } }, T('رقم 1-100', 'Number 1-100')))));
+  }
+  MX.addTool({ id: 'dice', group: 'fun', icon: '🎲', ar: 'نرد وعملة وأرقام عشوائية', en: 'Dice, coin & random numbers', run: diceUi });
+  MX.feature('dice', 'بيرمي نرد بأي عدد أوجه ويقلب عملة ويطلع أرقام عشوائية', 'Rolls dice with any sides, flips coins, picks random numbers');
+
+  /* ---------- date tools ---------- */
+  U.dates = {
+    age: function (birth, now) {
+      var b = new Date(birth), n = now ? new Date(now) : new Date();
+      if (isNaN(b)) return null;
+      var y = n.getFullYear() - b.getFullYear();
+      if (n.getMonth() < b.getMonth() || (n.getMonth() === b.getMonth() && n.getDate() < b.getDate())) y--;
+      return y;
+    },
+    diffDays: function (a, b) {
+      var d1 = new Date(a), d2 = new Date(b);
+      if (isNaN(d1) || isNaN(d2)) return null;
+      return Math.round((d2 - d1) / 86400000);
+    },
+    countdown: function (target, now) {
+      var t = new Date(target) - (now ? new Date(now) : new Date());
+      if (isNaN(t)) return null;
+      var past = t < 0; t = Math.abs(t);
+      return { days: Math.floor(t / 86400000), hours: Math.floor(t / 3600000) % 24, mins: Math.floor(t / 60000) % 60, past: past };
+    }
+  };
+  function datesUi() {
+    var d1 = h('input', { class: 'mx-in', type: 'date' });
+    var d2 = h('input', { class: 'mx-in', type: 'date' });
+    var out = h('div', { class: 'mx-lbl', style: 'text-align:center;min-height:24px' });
+    d2.value = new Date().toISOString().slice(0, 10);
+    MX.modal(T('حاسبة التواريخ 📅', 'Date calculator 📅'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-row', style: 'justify-content:center;gap:6px' }, d1, d2),
+      out,
+      h('div', { class: 'mx-row', style: 'justify-content:center;gap:6px' },
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () {
+          var a = U.dates.age(d1.value, d2.value);
+          out.textContent = a == null ? T('اختار تاريخ', 'Pick a date') : T('العمر: ', 'Age: ') + a + ' ' + T('سنة', 'years');
+        } }, T('العمر', 'Age')),
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () {
+          var d = U.dates.diffDays(d1.value, d2.value);
+          out.textContent = d == null ? T('اختار تاريخين', 'Pick two dates') : Math.abs(d) + ' ' + T('يوم فرق', 'days apart');
+        } }, T('الفرق', 'Difference')),
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () {
+          var c = U.dates.countdown(d1.value);
+          out.textContent = !c ? T('اختار تاريخ', 'Pick a date') : (c.past ? T('فات من ', 'Passed ') : T('فاضل ', 'Left ')) + c.days + T(' يوم ', 'd ') + c.hours + T(' ساعة ', 'h ') + c.mins + T(' دقيقة', 'm');
+        } }, T('عد تنازلي', 'Countdown')))));
+  }
+  MX.addTool({ id: 'dates', group: 'tools', icon: '📅', ar: 'حاسبة العمر والتواريخ', en: 'Age & date calculator', run: datesUi });
+  MX.feature('dates', 'بيحسب عمرك والفرق بين تاريخين وعد تنازلي لأي مناسبة', 'Calculates your age, days between dates, and countdowns to events');
+
+  /* ---------- tip & split ---------- */
+  U.tip = function (bill, pct, people) {
+    bill = +bill || 0; pct = +pct || 0; people = Math.max(1, people | 0 || 1);
+    var t = bill * pct / 100, tot = bill + t;
+    return { tip: +t.toFixed(2), total: +tot.toFixed(2), each: +(tot / people).toFixed(2) };
+  };
+  function tipUi() {
+    var bill = h('input', { class: 'mx-in', type: 'number', placeholder: T('الحساب', 'Bill'), style: 'width:100px' });
+    var pct = h('input', { class: 'mx-in', type: 'number', value: '10', style: 'width:70px' });
+    var ppl = h('input', { class: 'mx-in', type: 'number', value: '1', min: '1', style: 'width:60px' });
+    var out = h('div', { class: 'mx-lbl', style: 'text-align:center;min-height:24px' });
+    function go() {
+      var r = U.tip(bill.value, pct.value, ppl.value);
+      out.textContent = bill.value ? (T('إكرامية ', 'Tip ') + r.tip + ' · ' + T('الإجمالي ', 'Total ') + r.total + ' · ' + T('للشخص ', 'Each ') + r.each) : '—';
+    }
+    [bill, pct, ppl].forEach(function (i) { i.addEventListener('input', go); });
+    MX.modal(T('حاسبة الإكرامية 💵', 'Tip calculator 💵'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-row', style: 'justify-content:center;gap:6px;align-items:center' },
+        bill, pct, h('span', { class: 'mx-lbl' }, '%'), ppl, h('span', { class: 'mx-lbl' }, '👥')),
+      out));
+    go();
+  }
+  MX.addTool({ id: 'tipcalc', group: 'tools', icon: '💵', ar: 'حاسبة الإكرامية وتقسيم الحساب', en: 'Tip & bill split calculator', run: tipUi });
+  MX.feature('tipcalc', 'بيحسب الإكرامية ويقسم الحساب على الأصحاب', 'Calculates tips and splits the bill between friends');
+
+  /* ---------- color lab ---------- */
+  U.color = {
+    hex2rgb: function (hex) {
+      var m = /^#?([0-9a-f]{6})$/i.exec(String(hex).trim());
+      if (!m) return null;
+      var v = parseInt(m[1], 16);
+      return { r: v >> 16 & 255, g: v >> 8 & 255, b: v & 255 };
+    },
+    rgb2hex: function (r, g, b) {
+      return '#' + [r, g, b].map(function (v) { v = Math.max(0, Math.min(255, v | 0)); return ('0' + v.toString(16)).slice(-2); }).join('');
+    },
+    lum: function (c) {
+      var f = function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+      return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+    },
+    contrast: function (h1, h2) {
+      var c1 = U.color.hex2rgb(h1), c2 = U.color.hex2rgb(h2);
+      if (!c1 || !c2) return null;
+      var l1 = U.color.lum(c1), l2 = U.color.lum(c2);
+      return +((Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05)).toFixed(2);
+    },
+    rand: function () { return U.color.rgb2hex(U.rng.int(0, 255), U.rng.int(0, 255), U.rng.int(0, 255)); }
+  };
+  function colorUi() {
+    var inp = h('input', { class: 'mx-in', value: '#7c5cff', style: 'width:100px;font-family:monospace' });
+    var prev = h('div', { style: 'width:100%;height:60px;border-radius:10px;background:#7c5cff' });
+    var out = h('div', { class: 'mx-lbl', style: 'text-align:center;font-family:monospace;font-size:12px' });
+    var pal = h('div', { class: 'mx-row', style: 'gap:4px;justify-content:center' });
+    function go() {
+      var c = U.color.hex2rgb(inp.value);
+      if (!c) { out.textContent = T('لون غير صالح', 'Invalid color'); return; }
+      var hx = inp.value[0] === '#' ? inp.value : '#' + inp.value;
+      prev.style.background = hx;
+      out.textContent = 'rgb(' + c.r + ', ' + c.g + ', ' + c.b + ') · ' + T('تباين مع الأبيض ', 'contrast on white ') + U.color.contrast(hx, '#ffffff');
+    }
+    inp.addEventListener('input', go);
+    MX.modal(T('معمل الألوان 🎨', 'Color lab 🎨'), h('div', { class: 'mx-col' },
+      prev,
+      h('div', { class: 'mx-row', style: 'justify-content:center;gap:6px' }, inp,
+        h('button', { type: 'button', class: 'mx-b sm', onclick: go }, T('حول', 'Convert'))),
+      out, pal,
+      h('button', { type: 'button', class: 'mx-b sm', onclick: function () {
+        pal.innerHTML = '';
+        for (var i = 0; i < 5; i++) (function (hx) {
+          pal.appendChild(h('button', { type: 'button', title: hx, style: 'width:36px;height:36px;border-radius:8px;border:none;background:' + hx, onclick: function () { inp.value = hx; go(); } }));
+        })(U.color.rand());
+      } }, T('لوحة عشوائية 🎲', 'Random palette 🎲'))));
+    go();
+  }
+  MX.addTool({ id: 'colorlab', group: 'tools', icon: '🎨', ar: 'معمل الألوان والتباين', en: 'Color converter & palettes', run: colorUi });
+  MX.feature('colorlab', 'بيحول الألوان hex وrgb ويقيس التباين ويعمل لوحات عشوائية', 'Converts hex/rgb colors, measures contrast, makes random palettes');
+});
