@@ -2155,3 +2155,35 @@ window.__mx && window.__mx.module('msgx', function (MX) {
   MX.feature('msg-layout', 'تصليح لغة الكيبورد لرسالة واتكتبت غلط ونسخها', 'Fix a wrongly typed keyboard layout and copy');
   MX.feature('msg-ics', 'تحويل الرسالة لحدث تقويم (ملف ICS) بوقت ومدة', 'Turn a message into a calendar event (ICS file) with time and duration');
 });
+window.__mx && window.__mx.module('compose', function (MX) {
+  var h = MX.h, T = MX.T, C = (MX.compose = {});
+  function val() { var c = MX.composer(); return c ? c.value : ''; }
+  function need() { if (!MX.composer()) { MX.toast(T('افتح محادثة الأول', 'Open a chat first')); return false; } return true; }
+  function tool(id, icon, ar, en, run, group) { MX.addTool({ id: id, group: group || 'chat', icon: icon, ar: ar, en: en, run: run }); MX.feature(id, ar, en); }
+  var EMO = { love: '❤️', happy: '😊', sad: '😢', fire: '🔥', cool: '😎', lol: '😂', thanks: '🙏', thank: '🙏', ok: '👌', yes: '✅', no: '❌', party: '🎉', sleep: '😴', food: '🍕', money: '💰', sun: '☀️', moon: '🌙', star: '⭐', heart: '❤️', hello: '👋', hi: '👋', bye: '👋', gift: '🎁', phone: '📱', car: '🚗', home: '🏠', book: '📚', music: '🎵', time: '⏰', coffee: '☕', cake: '🎂',
+    'حب': '❤️', 'قلب': '❤️', 'سعيد': '😊', 'حزين': '😢', 'نار': '🔥', 'شكرا': '🙏', 'شكراً': '🙏', 'تمام': '👌', 'اه': '✅', 'لا': '❌', 'مبروك': '🎉', 'نوم': '😴', 'اكل': '🍕', 'فلوس': '💰', 'شمس': '☀️', 'قمر': '🌙', 'نجمة': '⭐', 'مرحبا': '👋', 'اهلا': '👋', 'هدية': '🎁', 'موبايل': '📱', 'عربية': '🚗', 'بيت': '🏠', 'كتاب': '📚', 'موسيقى': '🎵', 'قهوة': '☕', 'تورتة': '🎂', 'ضحك': '😂' };
+  C.emojify = function (t) { return t.replace(/[\p{L}\p{N}']+/gu, function (w) { var e = EMO[w.toLowerCase()]; return e ? w + ' ' + e : w; }); };
+  C.clean = function (t) { return t.replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim(); };
+  C.wrap = function (t, a, b) { return a + t + b; };
+  function replaceWith(fn, okMsg) { if (!need()) return; var t = val(); if (!t.trim()) return MX.toast(T('اكتب حاجة في الرسالة الأول', 'Type something in the message first')); var r = fn(t); MX.setText(r); MX.toast(okMsg); }
+  tool('fixcomp', '⌨️', 'صلّح لغة الكيبورد لنص الرسالة', 'Fix keyboard layout of the message text', function () { replaceWith(function (t) { return MX.layoutFix(t, /[\u0600-\u06FF]/.test(t) ? 'en' : 'ar'); }, T('اتصلّح', 'Fixed')); });
+  tool('cleancomp', '🧽', 'نضّف مسافات نص الرسالة', 'Clean extra spaces in the message text', function () { replaceWith(C.clean, T('اتنضّف', 'Cleaned')); });
+  tool('digcomp', '🔢', 'بدّل أرقام نص الرسالة ١٢٣ ⇄ 123', 'Swap digits in the message text', function () { replaceWith(MX.msgx.digits, T('اتبدّلت', 'Swapped')); });
+  tool('emojify', '😀', 'حط إيموجي جنب الكلمات', 'Add emoji next to known words', function () { replaceWith(C.emojify, T('اتضافت الإيموجي', 'Emoji added')); });
+  tool('transcomp', '🔤', 'ترجمة نص الرسالة (عربي/إنجليزي)', 'Translate the message text (AR/EN)', function () { if (!need()) return; var t = val(); if (!t.trim()) return MX.toast(T('اكتب حاجة الأول', 'Type something first')); MX.toast(T('بترجم...', 'Translating...')); MX.msgx.translate(t, /[\u0600-\u06FF]/.test(t) ? 'en' : 'ar').then(function (r) { MX.setText(r); MX.toast(T('اتترجمت', 'Translated')); }, function () { MX.toast(T('الترجمة فشلت', 'Translation failed')); }); });
+  tool('wraptool', '❝', 'حط نص الرسالة بين علامات', 'Wrap the message text in marks', function () { if (!need()) return; var t = val(); if (!t.trim()) return MX.toast(T('اكتب حاجة الأول', 'Type something first'));
+    var m = MX.modal(T('لف النص', 'Wrap text'), h('div', { class: 'mx-card-b' }, h('div', { class: 'mx-row' }, [['« ', ' »'], ['"', '"'], ['( ', ' )'], ['[ ', ' ]'], ['*', '*'], ['~', '~'], ['✨ ', ' ✨'], ['🔥 ', ' 🔥']].map(function (p) { return MX.btn(p[0] + '…' + p[1], function () { MX.setText(C.wrap(val(), p[0], p[1])); m.close(); }); })))); });
+  var KAO = ['¯\\_(ツ)_/¯', '(╯°□°)╯︵ ┻━┻', '┬─┬ ノ( ゜-゜ノ)', '(ᵔᴥᵔ)', '(ㆆ _ ㆆ)', '(づ｡◕‿‿◕｡)づ', 'ʕ•ᴥ•ʔ', '(•_•) ( •_•)>⌐■-■ (⌐■_■)', '٩(◕‿◕)۶', '(｡♥‿♥｡)', '(ノಠ益ಠ)ノ', '( ͡° ͜ʖ ͡°)', '(T_T)', '^_^', '(¬‿¬)', '\\(^o^)/', '(⊙_⊙)', '(눈_눈)', '(☞ﾟヮﾟ)☞', '(´･_･`)'];
+  tool('kaomoji', '(ᵔᴥᵔ)', 'وجوه كاموجي جاهزة', 'Kaomoji faces', function () { var m = MX.modal(T('كاموجي', 'Kaomoji'), h('div', { class: 'mx-card-b' }, h('div', { class: 'mx-row' }, KAO.map(function (k) { return MX.btn(k, function () { MX.insert(k); m.close(); }); })))); }, 'emoji');
+  C.stamp = function (kind, d) { d = d || new Date(); var dt = d.toLocaleDateString(T('ar-EG', 'en-GB'), { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }), tm = d.toLocaleTimeString(T('ar-EG', 'en-GB'), { hour: '2-digit', minute: '2-digit' }), hj = new Intl.DateTimeFormat(T('ar-EG', 'en-US') + '-u-ca-islamic-umalqura', { dateStyle: 'long' }).format(d); return kind === 'd' ? dt : kind === 't' ? tm : kind === 'h' ? hj : dt + ' - ' + tm; };
+  tool('stamp', '🕒', 'حط التاريخ أو الوقت في الرسالة', 'Insert date or time into the message', function () { var m = MX.modal(T('تاريخ ووقت', 'Date and time'), h('div', { class: 'mx-card-b' }, h('div', { class: 'mx-col' }, [['d', T('التاريخ', 'Date')], ['t', T('الوقت', 'Time')], ['dt', T('التاريخ والوقت', 'Date and time')], ['h', T('التاريخ الهجري', 'Hijri date')]].map(function (k) { return MX.btn(k[1] + ': ' + C.stamp(k[0]), function () { MX.insert(C.stamp(k[0])); m.close(); }); })))); });
+  var DIV = ['━━━━━━━━━━━━', '✦ ✦ ✦ ✦ ✦', '• • • • • •', '▬▬▬▬▬▬▬▬', '──── ⋆ ────', '〰️〰️〰️〰️', '⋯⋯⋯⋯⋯⋯', '❖ ❖ ❖ ❖'];
+  tool('dividers', '➖', 'فواصل زخرفية للرسالة', 'Decorative dividers', function () { var m = MX.modal(T('فواصل', 'Dividers'), h('div', { class: 'mx-card-b' }, h('div', { class: 'mx-col' }, DIV.map(function (d) { return MX.btn(d, function () { MX.insert('\n' + d + '\n'); m.close(); }); })))); });
+  var QR0 = ['تمام', 'شكرا', 'ثواني وأرد عليك', 'أنا في الطريق', 'مش فاضي دلوقتي', 'ممكن بعدين؟', 'تحت أمرك', 'أكيد'];
+  tool('quickrep', '⚡', 'ردود سريعة قابلة للتعديل', 'Editable quick replies', function () {
+    var body = h('div', { class: 'mx-card-b' }), m = MX.modal(T('ردود سريعة', 'Quick replies'), body);
+    function draw() { var l = MX.get('qr', QR0); body.innerHTML = '';
+      body.appendChild(h('div', { class: 'mx-row' }, l.map(function (s, i) { return h('span', { class: 'mx-row', style: 'gap:4px' }, MX.btn(s, function () { MX.insert(s); m.close(); }), h('button', { type: 'button', class: 'mx-b sm', 'aria-label': 'delete', onclick: function () { var a = MX.get('qr', QR0).slice(); a.splice(i, 1); MX.set('qr', a); draw(); } }, '✕')); })));
+      var inp = h('input', { class: 'mx-in', placeholder: T('رد جديد', 'New reply'), style: 'flex:1' }); body.appendChild(h('div', { class: 'mx-row' }, inp, MX.btn(T('أضف', 'Add'), function () { if (!inp.value.trim()) return; var a = MX.get('qr', QR0).slice(); a.push(inp.value.trim()); MX.set('qr', a); draw(); }, 'pri'), MX.btn(T('رجّع الأصلي', 'Reset'), function () { MX.set('qr', QR0); draw(); }))); }
+    draw(); });
+});
