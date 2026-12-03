@@ -4583,8 +4583,6 @@ window.__mx && window.__mx.module('utils3', function (MX) {
         h('button', { type: 'button', class: 'mx-b sm', onclick: function () { var p = go(); MX.insert(p); } }, T('للرسالة', 'To message')))));
     go();
   }
-  MX.addTool({ id: 'passgen', group: 'tools', icon: '🔐', ar: 'مولد كلمات سر قوية', en: 'Strong password generator', run: passUi });
-  MX.feature('passgen', 'بيعمل باسوردات عشوائية قوية مع مؤشر للقوة', 'Generates strong random passwords with a strength meter');
 
   /* ---------- stopwatch ---------- */
   U.sw = { t0: 0, acc: 0, laps: [], running: false };
@@ -4658,8 +4656,6 @@ window.__mx && window.__mx.module('utils3', function (MX) {
         U.enc.sha256(inp.value).then(function (r) { out.textContent = r || T('غير مدعوم في المتصفح ده', 'Not supported in this browser'); });
       } }, T('احسب', 'Compute'))));
   }
-  MX.addTool({ id: 'hash', group: 'tools', icon: '#️⃣', ar: 'بصمة SHA-256 للنصوص', en: 'SHA-256 text fingerprint', run: hashUi });
-  MX.feature('hash', 'بيحسب بصمة SHA-256 لأي نص محليا على جهازك', 'Computes the SHA-256 fingerprint of any text locally on your device');
 
   /* ---------- uuid ---------- */
   U.uuid = function () {
@@ -4680,8 +4676,6 @@ window.__mx && window.__mx.module('utils3', function (MX) {
         h('button', { type: 'button', class: 'mx-b sm', onclick: function () { MX.insert(out.textContent); } }, T('للرسالة', 'To message')))));
     go();
   }
-  MX.addTool({ id: 'uuid', group: 'tools', icon: '🆔', ar: 'مولد معرفات UUID', en: 'UUID generator', run: uuidUi });
-  MX.feature('uuid', 'بيعمل معرفات UUID عشوائية للكود والملفات', 'Generates random UUIDs for code and files');
 
   /* ---------- text effects ---------- */
   U.textfx = {
@@ -4765,8 +4759,6 @@ window.__mx && window.__mx.module('utils3', function (MX) {
         } }, T('اسمع 🔊', 'Play 🔊')),
         h('button', { type: 'button', class: 'mx-b sm', onclick: function () { if (out.textContent) MX.insert(out.textContent); } }, T('للرسالة', 'To message')))));
   }
-  MX.addTool({ id: 'morse', group: 'tools', icon: '📡', ar: 'شفرة مورس نص وصوت', en: 'Morse code text & sound', run: morseUi });
-  MX.feature('morse', 'بيحول النص لمورس والعكس مع تشغيله صوتيا', 'Converts text to Morse and back, with audio playback');
 
   /* ---------- dice & random ---------- */
   U.rng = {
@@ -4837,8 +4829,8 @@ window.__mx && window.__mx.module('utils3', function (MX) {
           out.textContent = !c ? T('اختار تاريخ', 'Pick a date') : (c.past ? T('فات من ', 'Passed ') : T('فاضل ', 'Left ')) + c.days + T(' يوم ', 'd ') + c.hours + T(' ساعة ', 'h ') + c.mins + T(' دقيقة', 'm');
         } }, T('عد تنازلي', 'Countdown')))));
   }
-  MX.addTool({ id: 'dates', group: 'tools', icon: '📅', ar: 'حاسبة العمر والتواريخ', en: 'Age & date calculator', run: datesUi });
-  MX.feature('dates', 'بيحسب عمرك والفرق بين تاريخين وعد تنازلي لأي مناسبة', 'Calculates your age, days between dates, and countdowns to events');
+  MX.addTool({ id: 'agecalc', group: 'tools', icon: '📅', ar: 'حاسبة العمر والتواريخ', en: 'Age & date calculator', run: datesUi });
+  MX.feature('agecalc', 'بيحسب عمرك والفرق بين تاريخين وعد تنازلي لأي مناسبة', 'Calculates your age, days between dates, and countdowns to events');
 
   /* ---------- tip & split ---------- */
   U.tip = function (bill, pct, people) {
@@ -4916,8 +4908,11 @@ window.__mx && window.__mx.module('utils3', function (MX) {
   }
   MX.addTool({ id: 'colorlab', group: 'tools', icon: '🎨', ar: 'معمل الألوان والتباين', en: 'Color converter & palettes', run: colorUi });
   MX.feature('colorlab', 'بيحول الألوان hex وrgb ويقيس التباين ويعمل لوحات عشوائية', 'Converts hex/rgb colors, measures contrast, makes random palettes');
-});
-/* minesweeper, connect four, sliding puzzle, math sprint */
+  MX.addTool({ id: 'uuidx', group: 'tools', icon: '🆔', ar: 'مولد معرفات UUID', en: 'UUID generator', run: uuidUi });
+MX.feature('uuidx', 'بيعمل معرفات UUID عشوائية للكود والملفات', 'Generates random UUIDs for code and files');
+  MX.addTool({ id: 'morsex', group: 'tools', icon: '📡', ar: 'شفرة مورس نص وصوت', en: 'Morse code text & sound', run: morseUi });
+MX.feature('morsex', 'بيحول النص لمورس والعكس مع تشغيله صوتيا', 'Converts text to Morse and back, with audio playback');
+});/* minesweeper, connect four, sliding puzzle, math sprint */
 window.__mx && window.__mx.module('games4', function (MX) {
   var h = MX.h, T = MX.T;
   var G = MX.games;
@@ -5200,8 +5195,6 @@ window.__mx && window.__mx.module('fun3', function (MX) {
       } }, T('خلصت ✓', 'Done ✓'))));
     fresh();
   }
-  MX.addTool({ id: 'typetest', group: 'games', icon: '⌨', ar: 'اختبار سرعة الكتابة', en: 'Typing speed test', run: typeUi });
-  MX.feature('typetest', 'بيقيس سرعة كتابتك بالكلمات في الدقيقة والدقة بالعربي والإنجليزي', 'Measures your typing speed (WPM) and accuracy in Arabic and English');
 
   /* ---------- stroop ---------- */
   var COLORS = [['أحمر', 'red', '#e5484d'], ['أزرق', 'blue', '#3b82f6'], ['أخضر', 'green', '#30a46c'], ['أصفر', 'yellow', '#e5a50a']];
@@ -5274,8 +5267,6 @@ window.__mx && window.__mx.module('fun3', function (MX) {
         } }, T('قسم 🎲', 'Split 🎲'))),
       out));
   }
-  MX.addTool({ id: 'teams', group: 'fun', icon: '⚽', ar: 'تقسيم الأصحاب لفرق عشوائية', en: 'Random team generator', run: teamsUi });
-  MX.feature('teams', 'بيقسم قائمة أسماء لفرق متوازنة عشوائيا', 'Splits a list of names into balanced random teams');
 
   /* ---------- pomodoro ---------- */
   F.pomo = {
@@ -5356,8 +5347,9 @@ window.__mx && window.__mx.module('fun3', function (MX) {
   }
   MX.addTool({ id: 'decide', group: 'fun', icon: '🎡', ar: 'عجلة القرار للحيرانين', en: 'Decision wheel picker', run: decideUi });
   MX.feature('decide', 'بيختار عشوائيا بين اختياراتك لما تكون محتار', 'Picks randomly between your options when you cannot decide');
-});
-/* zakat calculator, loan calculator, fuel calculator, percentage calculator, reading time, random quote */
+  MX.addTool({ id: 'teamrnd', group: 'fun', icon: '⚽', ar: 'تقسيم الأصحاب لفرق عشوائية', en: 'Random team generator', run: teamsUi });
+MX.feature('teamrnd', 'بيقسم قائمة أسماء لفرق متوازنة عشوائيا', 'Splits a list of names into balanced random teams');
+});/* zakat calculator, loan calculator, fuel calculator, percentage calculator, reading time, random quote */
 window.__mx && window.__mx.module('tools4', function (MX) {
   var h = MX.h, T = MX.T;
   var U = MX.tools4 = {};
@@ -5386,8 +5378,6 @@ window.__mx && window.__mx.module('tools4', function (MX) {
       h('div', { class: 'mx-lbl' }, T('الزكاة ٢.٥٪ من الوعاء بعد خصم الديون. النصاب = قيمة ٨٥ جرام ذهب، تأكد من بلوغه.', 'Zakat is 2.5% of the base after debts. Nisab = value of 85g of gold; make sure you reach it.')),
       cash, gold, silver, debts, out));
   }
-  MX.addTool({ id: 'zakat', group: 'tools', icon: '🕌', ar: 'حاسبة الزكاة', en: 'Zakat calculator', run: zakatUi });
-  MX.feature('zakat', 'بيحسب زكاة المال ٢.٥٪ بعد جمع الأصول وخصم الديون', 'Calculates 2.5% zakat on assets after deducting debts');
 
   /* ---------- loan ---------- */
   U.loan = function (principal, annualPct, months) {
@@ -5435,8 +5425,6 @@ window.__mx && window.__mx.module('tools4', function (MX) {
     [km, l, pr].forEach(function (i) { i.addEventListener('input', go); });
     MX.modal(T('حاسبة البنزين ⛽', 'Fuel calculator ⛽'), h('div', { class: 'mx-col' }, km, l, pr, out));
   }
-  MX.addTool({ id: 'fuel', group: 'tools', icon: '⛽', ar: 'حاسبة استهلاك البنزين', en: 'Fuel consumption calculator', run: fuelUi });
-  MX.feature('fuel', 'بيحسب استهلاك عربيتك للبنزين وتكلفة الكيلومتر', 'Calculates your car fuel consumption and cost per kilometer');
 
   /* ---------- percentage ---------- */
   U.pct = {
@@ -5521,8 +5509,11 @@ window.__mx && window.__mx.module('tools4', function (MX) {
   }
   MX.addTool({ id: 'quote', group: 'fun', icon: '🌅', ar: 'حكمة اليوم', en: 'Quote of the day', run: quoteUi });
   MX.feature('quote', 'حكمة جديدة كل يوم من الأمثلة الشعبية مع إمكانية إرسالها', 'A daily folk wisdom quote you can send to friends');
-});
-/* BMI, ideal weight, water intake, pace calculator, sleep calculator */
+  MX.addTool({ id: 'zakatc', group: 'tools', icon: '🕌', ar: 'حاسبة الزكاة', en: 'Zakat calculator', run: zakatUi });
+MX.feature('zakatc', 'بيحسب زكاة المال ٢.٥٪ بعد جمع الأصول وخصم الديون', 'Calculates 2.5% zakat on assets after deducting debts');
+  MX.addTool({ id: 'fuelc', group: 'tools', icon: '⛽', ar: 'حاسبة استهلاك البنزين', en: 'Fuel consumption calculator', run: fuelUi });
+MX.feature('fuelc', 'بيحسب استهلاك عربيتك للبنزين وتكلفة الكيلومتر', 'Calculates your car fuel consumption and cost per kilometer');
+});/* BMI, ideal weight, water intake, pace calculator, sleep calculator */
 window.__mx && window.__mx.module('health', function (MX) {
   var h = MX.h, T = MX.T;
   var U = MX.health = {};
@@ -5549,8 +5540,6 @@ window.__mx && window.__mx.module('health', function (MX) {
     [kg, cm].forEach(function (i) { i.addEventListener('input', go); });
     MX.modal(T('حاسبة BMI ⚖️', 'BMI calculator ⚖️'), h('div', { class: 'mx-col' }, kg, cm, out));
   }
-  MX.addTool({ id: 'bmi', group: 'tools', icon: '⚖️', ar: 'حاسبة كتلة الجسم BMI', en: 'BMI calculator', run: bmiUi });
-  MX.feature('bmi', 'بيحسب مؤشر كتلة الجسم ويقولك فئتك', 'Calculates body mass index and tells your category');
 
   /* ---------- ideal weight ---------- */
   U.idealW = function (cm, male) {
@@ -5574,8 +5563,6 @@ window.__mx && window.__mx.module('health', function (MX) {
       h('div', { class: 'mx-lbl' }, T('معادلة Devine التقريبية', 'The Devine formula estimate')),
       cm, male, out));
   }
-  MX.addTool({ id: 'idealw', group: 'tools', icon: '🎯', ar: 'حاسبة الوزن المثالي', en: 'Ideal weight calculator', run: idealUi });
-  MX.feature('idealw', 'بيقدر وزنك المثالي حسب طولك', 'Estimates your ideal weight from your height');
 
   /* ---------- water ---------- */
   U.water = function (kg, activeMin) {
@@ -5595,8 +5582,6 @@ window.__mx && window.__mx.module('health', function (MX) {
     [kg, act].forEach(function (i) { i.addEventListener('input', go); });
     MX.modal(T('احتياجك من المية 💧', 'Water intake 💧'), h('div', { class: 'mx-col' }, kg, act, out));
   }
-  MX.addTool({ id: 'water', group: 'tools', icon: '💧', ar: 'حاسبة شرب المية اليومية', en: 'Daily water calculator', run: waterUi });
-  MX.feature('water', 'بيحسب احتياجك اليومي من المية حسب وزنك ونشاطك', 'Calculates your daily water needs from weight and activity');
 
   /* ---------- pace ---------- */
   U.pace = function (km, mins) {
@@ -5620,8 +5605,6 @@ window.__mx && window.__mx.module('health', function (MX) {
     [km, mins].forEach(function (i) { i.addEventListener('input', go); });
     MX.modal(T('حاسبة الجري 🏃', 'Running pace 🏃'), h('div', { class: 'mx-col' }, km, mins, out));
   }
-  MX.addTool({ id: 'pace', group: 'tools', icon: '🏃', ar: 'حاسبة سرعة الجري', en: 'Running pace calculator', run: paceUi });
-  MX.feature('pace', 'بيحسب سرعتك في الجري بالدقيقة لكل كيلومتر', 'Calculates your running pace per kilometer and speed');
 
   /* ---------- sleep ---------- */
   U.sleep = function (wakeHour, wakeMin) {
@@ -5653,4 +5636,172 @@ window.__mx && window.__mx.module('health', function (MX) {
   }
   MX.addTool({ id: 'sleepcalc', group: 'tools', icon: '😴', ar: 'حاسبة مواعيد النوم', en: 'Sleep cycle calculator', run: sleepUi });
   MX.feature('sleepcalc', 'بيقولك تنام الساعة كام عشان تصحى نشيط حسب دورات النوم', 'Tells you when to sleep to wake up refreshed based on sleep cycles');
+  MX.addTool({ id: 'bmic', group: 'tools', icon: '⚖️', ar: 'حاسبة كتلة الجسم BMI', en: 'BMI calculator', run: bmiUi });
+MX.feature('bmic', 'بيحسب مؤشر كتلة الجسم ويقولك فئتك', 'Calculates body mass index and tells your category');
+  MX.addTool({ id: 'idealwc', group: 'tools', icon: '🎯', ar: 'حاسبة الوزن المثالي', en: 'Ideal weight calculator', run: idealUi });
+MX.feature('idealwc', 'بيقدر وزنك المثالي حسب طولك', 'Estimates your ideal weight from your height');
+  MX.addTool({ id: 'waterc', group: 'tools', icon: '💧', ar: 'حاسبة شرب المية اليومية', en: 'Daily water calculator', run: waterUi });
+MX.feature('waterc', 'بيحسب احتياجك اليومي من المية حسب وزنك ونشاطك', 'Calculates your daily water needs from weight and activity');
+  MX.addTool({ id: 'pacec', group: 'tools', icon: '🏃', ar: 'حاسبة سرعة الجري', en: 'Running pace calculator', run: paceUi });
+MX.feature('pacec', 'بيحسب سرعتك في الجري بالدقيقة لكل كيلومتر', 'Calculates your running pace per kilometer and speed');
+});/* fancy unicode text, kaomoji picker, text repeater, numeral converter, emoji stats */
+window.__mx && window.__mx.module('text2', function (MX) {
+  var h = MX.h, T = MX.T;
+  var U = MX.text2 = {};
+
+  /* ---------- fancy text ---------- */
+  function mapRange(lower, upper, targetLower, targetUpper) {
+    var m = {};
+    for (var c = lower; c <= upper; c++) m[String.fromCharCode(c)] = String.fromCodePoint(targetLower + (c - lower));
+    for (c = 65; c <= 90; c++) m[String.fromCharCode(c)] = String.fromCodePoint(targetUpper + (c - 65));
+    return m;
+  }
+  var STYLES = {
+    bold: mapRange(97, 122, 0x1D41E, 0x1D41E - 97 + 65),
+    italic: mapRange(97, 122, 0x1D452, 0x1D452 - 97 + 65),
+    mono: mapRange(97, 122, 0x1D68A, 0x1D68A - 97 + 65),
+    double: mapRange(97, 122, 0x1D556, 0x1D556 - 97 + 65),
+    script: mapRange(97, 122, 0x1D4EA, 0x1D4EA - 97 + 65)
+  };
+  U.fancy = function (text, style) {
+    var m = STYLES[style];
+    if (!m) return null;
+    return Array.from(text).map(function (c) { return m[c] || c; }).join('');
+  };
+  U.fancyStyles = Object.keys(STYLES);
+  function fancyUi() {
+    var inp = h('input', { class: 'mx-in', placeholder: 'hello world' });
+    var out = h('div', { class: 'mx-col', style: 'gap:6px;max-height:34vh;overflow:auto' });
+    function go() {
+      out.innerHTML = '';
+      if (!inp.value.trim()) return;
+      U.fancyStyles.forEach(function (s) {
+        out.appendChild(h('button', { type: 'button', class: 'mx-b sm', style: 'text-align:start', onclick: function () { MX.insert(U.fancy(inp.value, s)); MX.toast(T('اتنسخ للرسالة', 'Copied to message')); } }, U.fancy(inp.value, s)));
+      });
+    }
+    inp.addEventListener('input', go);
+    MX.modal(T('زخرفة إنجليزي 🅱', 'Fancy text 🅱'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-lbl' }, T('للحروف الإنجليزية بس', 'English letters only')),
+      inp, out));
+  }
+  MX.addTool({ id: 'fancy', group: 'fun', icon: '🅱', ar: 'زخرفة النص الإنجليزي', en: 'Fancy unicode text', run: fancyUi });
+  MX.feature('fancy', 'بيحول الإنجليزي لأشكال مزخرفة: عريض ومائل ومونو ومزدوج', 'Transforms English text into bold, italic, mono and double-struck styles');
+
+  /* ---------- kaomoji ---------- */
+  var KAO = {
+    happy: ['(◕‿◕)', '(^_^)', '(≧◡≦)', '(ﾉ◕ヮ◕)ﾉ*:・ﾟ✧', '＼(＾▽＾)／', '(¬‿¬)'],
+    sad: ['(T_T)', '(;_;)', '(︶︹︺)', '(╥﹏╥)', '(-_-)', '(._.)'],
+    love: ['(♥‿♥)', '(◍•ᴗ•◍)❤', '(っ◕‿◕)っ♡', '(˘︶˘).｡.:*♡'],
+    cool: ['(⌐■_■)', '(•_•)>⌐■-■', '(¬‿¬)っ', '(☞ﾟヮﾟ)☞'],
+    shrug: ['¯\\_(ツ)_/¯', '┐(´ー`)┌', '╮(︶▽︶)╭'],
+    angry: ['(╬◣д◢)', '(ノಠ益益ಠ)ノ彡┻━┻', '(ง\'̀-\'́)ง']
+  };
+  U.kaomoji = function (cat) { return KAO[cat] || []; };
+  U.kaoCats = Object.keys(KAO);
+  function kaoUi() {
+    var out = h('div', { class: 'mx-col', style: 'gap:6px;max-height:34vh;overflow:auto' });
+    var tabs = h('div', { class: 'mx-row', style: 'gap:4px;flex-wrap:wrap;justify-content:center' });
+    var names = { happy: ['سعيد 😄', 'Happy 😄'], sad: ['زعل 😢', 'Sad 😢'], love: ['حب ❤', 'Love ❤'], cool: ['كول 😎', 'Cool 😎'], shrug: ['مش عارف 🤷', 'Shrug 🤷'], angry: ['غضبان 😠', 'Angry 😠'] };
+    function show(cat) {
+      out.innerHTML = '';
+      U.kaomoji(cat).forEach(function (k) {
+        out.appendChild(h('button', { type: 'button', class: 'mx-b sm', style: 'text-align:center;font-size:15px', onclick: function () { MX.insert(k); MX.toast(T('اتنسخ للرسالة', 'Copied to message')); } }, k));
+      });
+    }
+    U.kaoCats.forEach(function (c) {
+      tabs.appendChild(h('button', { type: 'button', class: 'mx-b sm', onclick: function () { show(c); } }, T(names[c][0], names[c][1])));
+    });
+    MX.modal(T('كاوموجي (◕‿◕)', 'Kaomoji (◕‿◕)'), h('div', { class: 'mx-col' }, tabs, out));
+    show('happy');
+  }
+  MX.addTool({ id: 'kaolib', group: 'fun', icon: '(◕‿◕)', ar: 'كاوموجي ياباني للرسائل', en: 'Japanese kaomoji picker', run: kaoUi });
+  MX.feature('kaolib', 'مكتبة كاوموجي يابانية مرتبة بالمود للرسائل', 'A mood-sorted Japanese kaomoji library for your messages');
+
+  /* ---------- text repeater ---------- */
+  U.repeat = function (text, n, sep) {
+    n = Math.max(1, Math.min(50, n | 0 || 1));
+    var parts = [];
+    for (var i = 0; i < n; i++) parts.push(text);
+    var out = parts.join(sep == null ? ' ' : sep);
+    return out.length > 5000 ? out.slice(0, 5000) : out;
+  };
+  function repeatUi() {
+    var inp = h('input', { class: 'mx-in', placeholder: T('النص…', 'Text…') });
+    var n = h('input', { class: 'mx-in', type: 'number', value: '5', min: '1', max: '50', style: 'width:70px' });
+    var out = h('div', { class: 'mx-lbl', style: 'word-break:break-all;max-height:20vh;overflow:auto;text-align:center' });
+    MX.modal(T('مكرر النصوص 🔁', 'Text repeater 🔁'), h('div', { class: 'mx-col' },
+      inp,
+      h('div', { class: 'mx-row', style: 'justify-content:center;gap:6px' }, n,
+        h('button', { type: 'button', class: 'mx-b', onclick: function () { out.textContent = U.repeat(inp.value, +n.value, ' '); } }, T('كرر', 'Repeat')),
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () {
+          var r = U.repeat(inp.value, +n.value, ' ');
+          if (r.trim()) { MX.insert(r); MX.toast(T('اتنسخ للرسالة', 'Copied to message')); }
+        } }, T('للرسالة', 'To message'))),
+      out));
+  }
+
+  /* ---------- numeral converter ---------- */
+  var AR_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+  U.toArabicDigits = function (s) { return String(s).replace(/[0-9]/g, function (d) { return AR_DIGITS[+d]; }); };
+  U.toWesternDigits = function (s) { return String(s).replace(/[٠-٩]/g, function (d) { return String(AR_DIGITS.indexOf(d)); }); };
+  var ROMAN = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+  U.toRoman = function (n) {
+    n = n | 0;
+    if (n < 1 || n > 3999) return null;
+    var out = '';
+    ROMAN.forEach(function (r) { while (n >= r[0]) { out += r[1]; n -= r[0]; } });
+    return out;
+  };
+  U.fromRoman = function (s) {
+    var vals = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 };
+    var n = 0, prev = 0;
+    s = String(s).toUpperCase().trim();
+    if (!/^[IVXLCDM]+$/.test(s)) return null;
+    for (var i = s.length - 1; i >= 0; i--) {
+      var v = vals[s[i]];
+      if (v < prev) n -= v; else { n += v; prev = v; }
+    }
+    return n;
+  };
+  function numUi() {
+    var inp = h('input', { class: 'mx-in', placeholder: '123 أو XIV' });
+    var out = h('div', { class: 'mx-lbl', style: 'text-align:center;min-height:24px;font-size:18px;user-select:all' });
+    MX.modal(T('محول الأرقام ١٢٣', 'Number converter 123'), h('div', { class: 'mx-col' },
+      inp, out,
+      h('div', { class: 'mx-row', style: 'justify-content:center;gap:6px;flex-wrap:wrap' },
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () { out.textContent = U.toArabicDigits(inp.value); } }, T('لأرقام عربية ١٢٣', 'To Arabic digits ١٢٣')),
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () { out.textContent = U.toWesternDigits(inp.value); } }, T('لأرقام إنجليزية 123', 'To Western digits 123')),
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () { var r = U.toRoman(+inp.value); out.textContent = r || T('رقم من ١ لـ ٣٩٩٩', 'Number 1-3999'); } }, T('لروماني IV', 'To Roman IV')),
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () { var r = U.fromRoman(inp.value); out.textContent = r == null ? T('روماني غير صالح', 'Invalid Roman') : String(r); } }, T('من روماني', 'From Roman')))));
+  }
+  MX.addTool({ id: 'numconv', group: 'tools', icon: '١٢٣', ar: 'محول الأرقام عربي وإنجليزي وروماني', en: 'Arabic/Western/Roman numeral converter', run: numUi });
+  MX.feature('numconv', 'بيحول الأرقام بين العربية ١٢٣ والإنجليزية 123 والرومانية IV', 'Converts numbers between Arabic-Indic, Western and Roman numerals');
+
+  /* ---------- emoji stats ---------- */
+  U.emojiStats = function (text) {
+    var re = /\p{Extended_Pictographic}/gu;
+    var found = String(text).match(re) || [];
+    var counts = {};
+    found.forEach(function (e) { counts[e] = (counts[e] || 0) + 1; });
+    var top = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; }).slice(0, 5);
+    return { total: found.length, unique: Object.keys(counts).length, top: top.map(function (e) { return { e: e, n: counts[e] }; }) };
+  };
+  function emoUi() {
+    var ta = h('textarea', { class: 'mx-in', rows: '4', style: 'width:100%', placeholder: T('الصق رسالة مليانة إيموجي… 😂🔥❤', 'Paste a message full of emoji… 😂🔥❤') });
+    var out = h('div', { class: 'mx-col', style: 'gap:4px' });
+    ta.addEventListener('input', function () {
+      var r = U.emojiStats(ta.value);
+      out.innerHTML = '';
+      if (!r.total) return;
+      out.appendChild(h('div', { class: 'mx-lbl', style: 'text-align:center' }, r.total + T(' إيموجي · ', ' emoji · ') + r.unique + T(' مختلف', ' unique')));
+      r.top.forEach(function (t) {
+        out.appendChild(h('div', { class: 'mx-lbl', style: 'text-align:center;font-size:17px' }, t.e + ' × ' + t.n));
+      });
+    });
+    MX.modal(T('إحصائيات الإيموجي 📊', 'Emoji stats 📊'), h('div', { class: 'mx-col' }, ta, out));
+  }
+  MX.addTool({ id: 'emojistats', group: 'fun', icon: '📊', ar: 'إحصائيات الإيموجي في النص', en: 'Emoji statistics for text', run: emoUi });
+  MX.feature('emojistats', 'بيعد الإيموجي في أي نص ويطلع الأكثر استخداما', 'Counts emoji in any text and ranks the most used');
+  MX.addTool({ id: 'repeatx', group: 'fun', icon: '🔁', ar: 'مكرر النصوص', en: 'Text repeater', run: repeatUi });
+MX.feature('repeatx', 'بيكرر أي نص لحد ٥٠ مرة بأمان', 'Repeats any text up to 50 times safely');
 });
