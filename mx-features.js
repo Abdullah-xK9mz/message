@@ -1791,3 +1791,141 @@ window.__mx && window.__mx.module('media', function (MX) {
   MX.addTool({ id: 'currency', group: 'tools', icon: '💱', ar: 'محوّل العملات (أسعار مباشرة)', en: 'Currency converter (live rates)', run: currency });
   MX.feature('currency', 'محوّل عملات بأسعار مباشرة (جنيه، دولار، يورو، ريال، درهم…)', 'Currency converter with live rates (EGP, USD, EUR, SAR, AED…)');
 });
+window.__mx && window.__mx.module('calc', function (MX) {
+  var h = MX.h, T = MX.T;
+  MX._mini = {};
+  /* generic mini-tool: fields -> live output, with copy + insert-into-chat */
+  function mini(o) {
+    MX._mini[o.id] = o;
+    function open() {
+      var ins = [], out = h('textarea', { class: 'mx-in', readonly: true, rows: o.rows || 4, style: 'width:100%;font-family:inherit' });
+      function run() { var v = ins.map(function (i) { return i.value; }), r; try { r = o.fn.apply(null, v); } catch (e) { r = T('خطأ: ', 'Error: ') + e.message; } out.value = r == null ? '' : String(r); }
+      var fields = o.fields.map(function (f, i) {
+        var el = f.type === 'area' ? h('textarea', { class: 'mx-in', rows: 3, style: 'width:100%' }) : f.type === 'select' ? h('select', { class: 'mx-in' }, f.opts.map(function (p) { return h('option', { value: p[0] }, p[1]); })) : h('input', { class: 'mx-in', type: f.type || 'text', style: 'width:100%' });
+        if (f.def !== undefined) el.value = f.def; if (f.ph) el.placeholder = f.ph; el.oninput = run; el.onchange = run; ins.push(el);
+        return h('label', { class: 'mx-lbl' }, f.label, el);
+      });
+      MX.modal(o.title, h('div', { class: 'mx-card-b' }, fields, h('div', { class: 'mx-lbl' }, T('النتيجة', 'Result')), out,
+        h('div', { class: 'mx-row' }, MX.btn(T('انسخ', 'Copy'), function () { try { navigator.clipboard.writeText(out.value); MX.toast(T('اتنسخ', 'Copied')); } catch (e) { MX.toast(T('النسخ مش مدعوم', 'Copy not supported')); } }), MX.btn(T('حطها في الرسالة', 'Insert in message'), function () { MX.insert(out.value); MX.toast(T('اتضافت', 'Inserted')); }, 'pri'))));
+      run();
+    }
+    MX.addTool({ id: o.id, group: o.group || 'tools', icon: o.icon, ar: o.ar, en: o.en, run: open });
+    MX.feature(o.id, o.ar, o.en);
+  }
+  var F = function (ar, en, type, def, extra) { var r = { label: T(ar, en), type: type, def: def }; for (var k in (extra || {})) r[k] = extra[k]; return r; };
+  function rd(v) { return Math.round(v * 1e6) / 1e6; }
+  function n(x) { var v = parseFloat(x); if (isNaN(v)) throw new Error(T('ادخل رقم', 'Enter a number')); return v; }
+
+  mini({ id: 'b64', icon: '🔐', title: T('Base64 وروابط', 'Base64 and URL encode'), ar: 'تشفير وفك Base64 والروابط', en: 'Base64 and URL encode/decode',
+    fields: [F('النص', 'Text', 'area', 'مرحبا'), F('العملية', 'Operation', 'select', 'b64e', { opts: [['b64e', T('Base64 تشفير', 'Base64 encode')], ['b64d', T('Base64 فك', 'Base64 decode')], ['ue', T('رابط تشفير', 'URL encode')], ['ud', T('رابط فك', 'URL decode')]] })],
+    fn: function (t, op) { if (op === 'b64e') return btoa(unescape(encodeURIComponent(t))); if (op === 'b64d') return decodeURIComponent(escape(atob(t.trim()))); if (op === 'ue') return encodeURIComponent(t); return decodeURIComponent(t); } });
+
+  mini({ id: 'json', icon: '🧾', title: T('منسّق JSON', 'JSON formatter'), ar: 'تنسيق والتحقق من JSON', en: 'JSON format and validate', rows: 8,
+    fields: [F('JSON', 'JSON', 'area', '{"a":1,"b":[1,2]}'), F('الشكل', 'Mode', 'select', 'p', { opts: [['p', T('منسّق', 'Pretty')], ['m', T('مضغوط', 'Minified')]] })],
+    fn: function (t, m) { var o = JSON.parse(t); return m === 'p' ? JSON.stringify(o, null, 2) : JSON.stringify(o); } });
+
+  mini({ id: 'color', icon: '🎨', title: T('محوّل الألوان', 'Color converter'), ar: 'محوّل ألوان HEX وRGB وHSL', en: 'Color converter HEX / RGB / HSL',
+    fields: [F('اللون', 'Color', 'color', '#d4a84b')],
+    fn: function (hex) { var r = parseInt(hex.slice(1, 3), 16), g = parseInt(hex.slice(3, 5), 16), b = parseInt(hex.slice(5, 7), 16), R = r / 255, G = g / 255, B = b / 255, mx = Math.max(R, G, B), mn = Math.min(R, G, B), l = (mx + mn) / 2, s = 0, hh = 0, d = mx - mn;
+      if (d) { s = d / (1 - Math.abs(2 * l - 1)); hh = mx === R ? ((G - B) / d) % 6 : mx === G ? (B - R) / d + 2 : (R - G) / d + 4; hh = Math.round(hh * 60); if (hh < 0) hh += 360; }
+      return hex.toUpperCase() + '\nrgb(' + r + ', ' + g + ', ' + b + ')\nhsl(' + hh + ', ' + Math.round(s * 100) + '%, ' + Math.round(l * 100) + '%)'; } });
+
+  mini({ id: 'uuid', icon: '🆔', title: T('مولّد معرفات', 'UUID and random ID'), ar: 'مولّد UUID وأرقام عشوائية', en: 'UUID and random number generator',
+    fields: [F('عدد', 'Count', 'number', 3), F('نوع', 'Type', 'select', 'u', { opts: [['u', 'UUID'], ['n6', T('رقم 6 خانات', '6-digit code')], ['hex', 'Hex 16']] })],
+    fn: function (c, t) { c = Math.min(20, Math.max(1, n(c))); var o = []; for (var i = 0; i < c; i++) { if (t === 'u') o.push(crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (k) { var r = Math.random() * 16 | 0; return (k === 'x' ? r : r & 3 | 8).toString(16); })); else if (t === 'n6') o.push(String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000)); else o.push(Array.from(crypto.getRandomValues(new Uint8Array(8))).map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join('')); } return o.join('\n'); } });
+
+  mini({ id: 'age', icon: '🎂', title: T('حاسبة العمر', 'Age calculator'), ar: 'حاسبة العمر والأيام لعيد الميلاد', en: 'Age calculator and days to birthday',
+    fields: [F('تاريخ الميلاد', 'Birth date', 'date', '2000-05-04')],
+    fn: function (d) { var b = new Date(d), t = new Date(); if (isNaN(b)) throw new Error(T('تاريخ غلط', 'Bad date')); var y = t.getFullYear() - b.getFullYear(), m = t.getMonth() - b.getMonth(), dd = t.getDate() - b.getDate(); if (dd < 0) { m--; dd += new Date(t.getFullYear(), t.getMonth(), 0).getDate(); } if (m < 0) { y--; m += 12; }
+      var nx = new Date(t.getFullYear(), b.getMonth(), b.getDate()); if (nx < new Date(t.getFullYear(), t.getMonth(), t.getDate())) nx.setFullYear(t.getFullYear() + 1); var left = Math.round((nx - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5), days = Math.floor((t - b) / 864e5);
+      return T(y + ' سنة و' + m + ' شهر و' + dd + ' يوم\nعدّى ' + days + ' يوم\nفاضل ' + left + ' يوم على عيد الميلاد', y + ' years, ' + m + ' months, ' + dd + ' days\n' + days + ' days lived\n' + left + ' days to next birthday'); } });
+
+  mini({ id: 'datediff', icon: '📆', title: T('الفرق بين تاريخين', 'Date difference'), ar: 'الفرق بين تاريخين وإضافة أيام', en: 'Date difference and add days',
+    fields: [F('من', 'From', 'date', '2026-12-03'), F('إلى', 'To', 'date', '2027-01-01'), F('أضف أيام لتاريخ "من"', 'Add days to "From"', 'number', 30)],
+    fn: function (a, b, add) { var A = new Date(a), B = new Date(b); if (isNaN(A) || isNaN(B)) throw new Error(T('تاريخ غلط', 'Bad date')); var d = Math.round((B - A) / 864e5), x = new Date(A); x.setDate(x.getDate() + (parseInt(add) || 0));
+      return T('الفرق: ' + d + ' يوم (' + (d / 7).toFixed(1) + ' أسبوع)\nبعد ' + (parseInt(add) || 0) + ' يوم: ' + x.toISOString().slice(0, 10), 'Difference: ' + d + ' days (' + (d / 7).toFixed(1) + ' weeks)\nAfter ' + (parseInt(add) || 0) + ' days: ' + x.toISOString().slice(0, 10)); } });
+
+  mini({ id: 'bmi', icon: '⚖️', title: T('حاسبة BMI', 'BMI calculator'), ar: 'حاسبة كتلة الجسم BMI', en: 'BMI calculator',
+    fields: [F('الوزن كجم', 'Weight kg', 'number', 70), F('الطول سم', 'Height cm', 'number', 175)],
+    fn: function (w, hh) { w = n(w); hh = n(hh) / 100; var b = w / (hh * hh), c = b < 18.5 ? T('نحافة', 'Underweight') : b < 25 ? T('طبيعي', 'Normal') : b < 30 ? T('وزن زايد', 'Overweight') : T('سمنة', 'Obese'); return b.toFixed(1) + ' : ' + c; } });
+
+  mini({ id: 'percent', icon: '％', title: T('حاسبة النسبة', 'Percentage calculator'), ar: 'حاسبة النسبة المئوية والخصم', en: 'Percentage and discount calculator',
+    fields: [F('الرقم', 'Number', 'number', 200), F('النسبة %', 'Percent %', 'number', 15)],
+    fn: function (a, p) { a = n(a); p = n(p); return T(p + '% من ' + a + ' = ' + rd(a * p / 100) + '\nبعد خصم ' + p + '%: ' + rd(a * (1 - p / 100)) + '\nبعد زيادة ' + p + '%: ' + rd(a * (1 + p / 100)), p + '% of ' + a + ' = ' + rd(a * p / 100) + '\nAfter ' + p + '% off: ' + rd(a * (1 - p / 100)) + '\nAfter ' + p + '% increase: ' + rd(a * (1 + p / 100))); } });
+
+  var MORSE = { a: '.-', b: '-...', c: '-.-.', d: '-..', e: '.', f: '..-.', g: '--.', h: '....', i: '..', j: '.---', k: '-.-', l: '.-..', m: '--', n: '-.', o: '---', p: '.--.', q: '--.-', r: '.-.', s: '...', t: '-', u: '..-', v: '...-', w: '.--', x: '-..-', y: '-.--', z: '--..', 0: '-----', 1: '.----', 2: '..---', 3: '...--', 4: '....-', 5: '.....', 6: '-....', 7: '--...', 8: '---..', 9: '----.' }, RM = {}; Object.keys(MORSE).forEach(function (k) { RM[MORSE[k]] = k; });
+  mini({ id: 'morse', icon: '📡', title: T('كود مورس', 'Morse code'), ar: 'كود مورس: تشفير وفك', en: 'Morse code encode/decode',
+    fields: [F('النص (إنجليزي) أو مورس', 'Text (English) or Morse', 'area', 'sos hello')],
+    fn: function (t) { t = t.trim(); if (/^[.\-\/\s]+$/.test(t)) return t.split(/\s*\/\s*/).map(function (w) { return w.split(/\s+/).map(function (c) { return RM[c] || '?'; }).join(''); }).join(' '); return t.toLowerCase().split(/\s+/).map(function (w) { return w.split('').map(function (c) { return MORSE[c] || ''; }).filter(Boolean).join(' '); }).join(' / '); } });
+
+  mini({ id: 'caesar', icon: '🗝️', title: T('شفرة قيصر', 'Caesar cipher'), ar: 'شفرة قيصر بإزاحة', en: 'Caesar cipher with shift',
+    fields: [F('النص', 'Text', 'area', 'Hello World'), F('الإزاحة', 'Shift', 'number', 3)],
+    fn: function (t, s) { s = ((parseInt(s) || 0) % 26 + 26) % 26; return t.replace(/[a-z]/gi, function (c) { var b = c <= 'Z' ? 65 : 97; return String.fromCharCode((c.charCodeAt(0) - b + s) % 26 + b); }); } });
+
+  mini({ id: 'roman', icon: 'Ⅷ', title: T('أرقام رومانية', 'Roman numerals'), ar: 'تحويل أرقام رومانية وعربية', en: 'Roman numeral converter',
+    fields: [F('رقم أو روماني', 'Number or Roman', 'text', '2026')],
+    fn: function (t) { t = t.trim().toUpperCase(); var M = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+      if (/^\d+$/.test(t)) { var v = +t; if (v < 1 || v > 3999) throw new Error('1-3999'); return M.reduce(function (s, p) { while (v >= p[0]) { s += p[1]; v -= p[0]; } return s; }, ''); }
+      if (!/^[MDCLXVI]+$/.test(t)) throw new Error(T('مش صالح', 'Invalid')); var tot = 0; for (var i = 0; i < t.length; i++) { var a = M.filter(function (p) { return p[1] === t[i]; })[0][0], b = t[i + 1] ? M.filter(function (p) { return p[1] === t[i + 1]; })[0][0] : 0; tot += a < b ? -a : a; } return String(tot); } });
+
+  mini({ id: 'digits', icon: '٣', title: T('أرقام عربي وإنجليزي', 'Arabic-Indic digits'), ar: 'تحويل الأرقام بين ١٢٣ و123', en: 'Convert digits between ١٢٣ and 123',
+    fields: [F('النص', 'Text', 'area', 'رقمي 0123456789 و ٠١٢٣٤٥٦٧٨٩'), F('إلى', 'To', 'select', 'ar', { opts: [['ar', '١٢٣'], ['en', '123']] })],
+    fn: function (t, to) { return to === 'ar' ? t.replace(/\d/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; }) : t.replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }); } });
+
+  mini({ id: 'bin', icon: '💾', title: T('محوّل الأنظمة العددية', 'Number base converter'), ar: 'تحويل بين ثنائي وعشري وست عشري', en: 'Binary / decimal / hex converter',
+    fields: [F('الرقم', 'Number', 'text', '255'), F('من نظام', 'From base', 'select', '10', { opts: [['2', 'Binary 2'], ['8', 'Octal 8'], ['10', 'Decimal 10'], ['16', 'Hex 16']] })],
+    fn: function (t, b) { var v = parseInt(t.trim(), +b); if (isNaN(v)) throw new Error(T('رقم غلط', 'Invalid number')); return 'BIN ' + v.toString(2) + '\nOCT ' + v.toString(8) + '\nDEC ' + v.toString(10) + '\nHEX ' + v.toString(16).toUpperCase(); } });
+
+  mini({ id: 'ts', icon: '⏱️', title: T('محوّل التوقيت Unix', 'Unix timestamp'), ar: 'محوّل Unix timestamp لتاريخ', en: 'Unix timestamp converter',
+    fields: [F('رقم Unix أو تاريخ', 'Unix number or date', 'text', '1764777600')],
+    fn: function (t) { t = t.trim(); var d = /^\d{9,13}$/.test(t) ? new Date(t.length > 11 ? +t : t * 1000) : new Date(t); if (isNaN(d)) throw new Error(T('مش مفهوم', 'Not recognized')); return 'UTC ' + d.toISOString() + '\n' + T('محلي ', 'Local ') + d.toLocaleString() + '\nUnix ' + Math.floor(d / 1000); } });
+
+  mini({ id: 'slug', icon: '🔗', title: T('رابط نظيف Slug', 'Slug maker'), ar: 'تحويل النص لرابط نظيف', en: 'Text to URL slug',
+    fields: [F('النص', 'Text', 'text', 'My First Post! 2026')],
+    fn: function (t) { return t.toLowerCase().trim().replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, ''); } });
+
+  mini({ id: 'lorem', icon: '📄', title: T('نص تجريبي', 'Placeholder text'), ar: 'مولّد نص تجريبي عربي وإنجليزي', en: 'Placeholder text generator',
+    fields: [F('عدد الجمل', 'Sentences', 'number', 3), F('اللغة', 'Language', 'select', 'ar', { opts: [['ar', 'العربية'], ['en', 'English']] })],
+    fn: function (c, l) { c = Math.min(30, Math.max(1, n(c))); var A = ['هذا نص تجريبي', 'يمكن استبداله بأي كلام', 'لتجربة الشكل والمساحة', 'الخط والتباعد مهمين', 'كل شيء جاهز للاختبار', 'نص طويل شوية للتجربة'], E = ['The quick brown fox jumps over the lazy dog.', 'Lorem ipsum dolor sit amet.', 'Sample text for layout testing.', 'Spacing and fonts matter.', 'Everything is ready to test.', 'A slightly longer line of text.'], s = l === 'ar' ? A : E, o = []; for (var i = 0; i < c; i++) o.push(s[i % s.length] + (l === 'ar' ? '.' : '')); return o.join(' '); } });
+
+  /* SHA hash is async: handle separately */
+  var hashTool = { id: 'hash', icon: '#️⃣', title: T('بصمة SHA', 'SHA hash'), ar: 'بصمة SHA-256 للنص', en: 'SHA-256 text hash' };
+  function sha(t, algo) { return crypto.subtle.digest(algo || 'SHA-256', new TextEncoder().encode(t)).then(function (b) { return Array.from(new Uint8Array(b)).map(function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); }); }
+  MX.sha = sha;
+  MX.addTool({ id: 'hash', group: 'tools', icon: hashTool.icon, ar: hashTool.ar, en: hashTool.en, run: function () {
+    var i = h('textarea', { class: 'mx-in', rows: 3, style: 'width:100%' }), a = h('select', { class: 'mx-in' }, ['SHA-256', 'SHA-1', 'SHA-512'].map(function (x) { return h('option', null, x); })), o = h('textarea', { class: 'mx-in', readonly: true, rows: 3, style: 'width:100%' });
+    function go() { sha(i.value, a.value).then(function (r) { o.value = r; }); } i.oninput = go; a.onchange = go;
+    MX.modal(hashTool.title, h('div', { class: 'mx-card-b' }, i, a, o, h('div', { class: 'mx-row' }, MX.btn(T('انسخ', 'Copy'), function () { navigator.clipboard.writeText(o.value); MX.toast(T('اتنسخ', 'Copied')); })))); go(); } });
+  MX.feature('hash', hashTool.ar, hashTool.en);
+
+  /* drawing pad */
+  MX.addTool({ id: 'draw', group: 'tools', icon: '✏️', ar: 'لوحة رسم: ارسم ونزّل أو ابعت', en: 'Drawing pad: sketch, download or send', run: function () {
+    var cv = h('canvas', { width: 800, height: 520, style: 'width:100%;height:auto;border-radius:12px;background:#fff;touch-action:none;cursor:crosshair' }), x = cv.getContext('2d'), col = h('input', { type: 'color', value: '#111111', class: 'mx-in' }), sz = h('input', { type: 'range', min: 1, max: 40, value: 6 }), er = false, dn = false, lp = null, dots = 0;
+    x.fillStyle = '#fff'; x.fillRect(0, 0, 800, 520); x.lineCap = 'round'; x.lineJoin = 'round';
+    function pos(e) { var r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * 800 / r.width, (e.clientY - r.top) * 520 / r.height]; }
+    cv.onpointerdown = function (e) { dn = true; lp = pos(e); cv.setPointerCapture(e.pointerId); x.fillStyle = er ? '#fff' : col.value; x.beginPath(); x.arc(lp[0], lp[1], sz.value / 2, 0, 7); x.fill(); dots++; };
+    cv.onpointermove = function (e) { if (!dn) return; var p = pos(e); x.strokeStyle = er ? '#fff' : col.value; x.lineWidth = sz.value; x.beginPath(); x.moveTo(lp[0], lp[1]); x.lineTo(p[0], p[1]); x.stroke(); lp = p; dots++; };
+    cv.onpointerup = cv.onpointercancel = function () { dn = false; };
+    MX._draw = { cv: cv, dots: function () { return dots; } };
+    var eb = MX.btn(T('ممحاة', 'Eraser'), function () { er = !er; eb.style.opacity = er ? 1 : .6; }); eb.style.opacity = .6;
+    MX.modal(T('لوحة الرسم', 'Drawing pad'), h('div', { class: 'mx-card-b' }, cv, h('div', { class: 'mx-row' }, col, sz, eb, MX.btn(T('امسح الكل', 'Clear'), function () { x.fillStyle = '#fff'; x.fillRect(0, 0, 800, 520); })),
+      h('div', { class: 'mx-row' }, MX.btn(T('نزّل PNG', 'Download PNG'), function () { MX.canvasBlob(cv).then(function (b) { MX.download(b, 'drawing.png'); }); }), MX.btn(T('ابعتها كصورة', 'Send as photo'), function () { MX.canvasBlob(cv).then(function (b) { if (MX.sendFile(new File([b], 'drawing.png', { type: 'image/png' }), 'media')) MX.toast(T('كمّل في شاشة الصورة', 'Finish in the photo dialog')); }); }, 'pri'))), { wide: true }); } });
+  MX.feature('draw', 'لوحة رسم بالإصبع أو الماوس: لون، حجم، ممحاة، تنزيل أو إرسال كصورة', 'Drawing pad with finger or mouse: color, size, eraser, download or send as photo');
+
+  /* regex tester */
+  mini({ id: 'regex', icon: '🔍', title: T('اختبار Regex', 'Regex tester'), ar: 'اختبار التعبيرات النمطية Regex', en: 'Regex tester', rows: 6,
+    fields: [F('النمط', 'Pattern', 'text', '\\d+'), F('الأعلام', 'Flags', 'text', 'g'), F('النص', 'Text', 'area', 'room 12, floor 3')],
+    fn: function (p, f, t) { var r = new RegExp(p, f), m = t.match(r); if (!m) return T('مفيش تطابق', 'No match'); return T(m.length + ' تطابق:\n', m.length + ' match(es):\n') + m.slice(0, 50).join('\n'); } });
+
+  mini({ id: 'wc', icon: '🔢', title: T('عدّاد كلمات ووقت قراءة', 'Word counter and reading time'), ar: 'عدّاد الكلمات والحروف ووقت القراءة', en: 'Word counter and reading time',
+    fields: [F('النص', 'Text', 'area', 'اكتب أو الصق نص هنا للعد')],
+    fn: function (t) { var w = (t.trim().match(/\S+/g) || []).length, c = t.length, m = Math.max(1, Math.ceil(w / 200)); return T('كلمات: ' + w + '\nحروف: ' + c + '\nبدون مسافات: ' + t.replace(/\s/g, '').length + '\nجمل: ' + (t.match(/[.!?؟]+/g) || []).length + '\nوقت القراءة: ' + (w ? m : 0) + ' دقيقة', 'Words: ' + w + '\nCharacters: ' + c + '\nNo spaces: ' + t.replace(/\s/g, '').length + '\nSentences: ' + (t.match(/[.!?؟]+/g) || []).length + '\nReading time: ' + (w ? m : 0) + ' min'); } });
+
+  mini({ id: 'loan', icon: '🏦', title: T('حاسبة قسط', 'Loan installment calculator'), ar: 'حاسبة القسط الشهري للقرض', en: 'Monthly loan installment calculator',
+    fields: [F('المبلغ', 'Amount', 'number', 100000), F('الفايدة السنوية %', 'Yearly rate %', 'number', 15), F('المدة بالشهور', 'Months', 'number', 36)],
+    fn: function (a, r, m) { a = n(a); r = n(r) / 1200; m = n(m); var p = r ? a * r / (1 - Math.pow(1 + r, -m)) : a / m; return T('القسط الشهري: ' + p.toFixed(2) + '\nالإجمالي: ' + (p * m).toFixed(2) + '\nالفايدة: ' + (p * m - a).toFixed(2), 'Monthly: ' + p.toFixed(2) + '\nTotal: ' + (p * m).toFixed(2) + '\nInterest: ' + (p * m - a).toFixed(2)); } });
+
+  mini({ id: 'avg', icon: '📊', title: T('إحصاء أرقام', 'Number statistics'), ar: 'مجموع ومتوسط ووسيط لأرقام', en: 'Sum, average and median of numbers',
+    fields: [F('الأرقام (مفصولة بمسافة أو فاصلة)', 'Numbers (space or comma separated)', 'area', '5, 8, 12, 3, 9')],
+    fn: function (t) { var a = (t.match(/-?\d+(\.\d+)?/g) || []).map(Number); if (!a.length) throw new Error(T('ادخل أرقام', 'Enter numbers')); var s = a.reduce(function (x, y) { return x + y; }, 0), b = a.slice().sort(function (x, y) { return x - y; }), md = b.length % 2 ? b[(b.length - 1) / 2] : (b[b.length / 2 - 1] + b[b.length / 2]) / 2; return T('العدد ' + a.length + '\nالمجموع ' + s + '\nالمتوسط ' + (s / a.length).toFixed(2) + '\nالوسيط ' + md + '\nأصغر ' + b[0] + ' وأكبر ' + b[b.length - 1], 'Count ' + a.length + '\nSum ' + s + '\nAverage ' + (s / a.length).toFixed(2) + '\nMedian ' + md + '\nMin ' + b[0] + ' Max ' + b[b.length - 1]); } });
+});
