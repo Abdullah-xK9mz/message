@@ -790,7 +790,7 @@ window.__mx && window.__mx.module('chat', function (MX) {
     if (l.some(function (b) { return b.key === i.id + '|' + MX.chatName(); })) { MX.toast(T('متحفوظة قبل كده', 'Already saved')); return; }
     l.unshift({ key: i.id + '|' + MX.chatName(), text: i.text || i.attach, chat: MX.chatName(), mine: i.mine, time: i.time, saved: Date.now() }); MX.set('bookmarks', l.slice(0, 300)); MX.toast('⭐ ' + T('اتحفظت في المفضلة', 'Saved to bookmarks'));
   }
-  function copyText(t) { try { navigator.clipboard.writeText(t).then(function () { MX.toast(T('اتنسخ', 'Copied')); }); } catch (e) { MX.toast(T('النسخ مش مدعوم', 'Copy not supported')); } }
+  function copyText(t) { try { if (MX.tpl && MX.get('clipOn', true)) MX.tpl.addClip(t); } catch (e) {} try { navigator.clipboard.writeText(t).then(function () { MX.toast(T('اتنسخ', 'Copied')); }); } catch (e) { MX.toast(T('النسخ مش مدعوم', 'Copy not supported')); } }
   function translateUrl(t) { return 'https://translate.google.com/?sl=auto&tl=' + (isAr(t) ? 'en' : 'ar') + '&op=translate&text=' + encodeURIComponent(t.slice(0, 1500)); }
   MX.msgActions = MX.msgActions || [];
   MX.openMsgSheet = function (li) {
@@ -2118,7 +2118,7 @@ window.__mx && window.__mx.module('calc3', function (MX) {
 });
 window.__mx && window.__mx.module('msgx', function (MX) {
   var h = MX.h, T = MX.T, A = MX.msgActions, X = (MX.msgx = {});
-  function copy(s, ok) { try { navigator.clipboard.writeText(s).then(function () { MX.toast(ok || T('اتنسخ', 'Copied')); }, function () { fallback(s, ok); }); } catch (e) { fallback(s, ok); } }
+  function copy(s, ok) { try { if (MX.tpl && MX.get('clipOn', true)) MX.tpl.addClip(s); } catch (e) {} try { navigator.clipboard.writeText(s).then(function () { MX.toast(ok || T('اتنسخ', 'Copied')); }, function () { fallback(s, ok); }); } catch (e) { fallback(s, ok); } }
   function fallback(s, ok) { var t = h('textarea', { style: 'position:fixed;opacity:0' }); t.value = s; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); MX.toast(ok || T('اتنسخ', 'Copied')); } catch (e) { MX.toast(T('النسخ مش مدعوم', 'Copy not supported')); } t.remove(); }
   X.codes = function (t) { return (t.replace(/(\d)[\s-](?=\d)/g, '$1').match(/\b\d{4,8}\b/g) || []); };
   X.wa = function (t) { return 'https://wa.me/?text=' + encodeURIComponent(t.slice(0, 1500)); };
@@ -2216,4 +2216,53 @@ window.__mx && window.__mx.module('auto', function (MX) {
       body.appendChild(h('div', { class: 'mx-row' }, a, b, MX.btn(T('أضف', 'Add'), function () { var k = a.value.trim(), v = b.value.trim(); if (!k || !v || /\s/.test(k)) return MX.toast(T('الكلمة لازم تكون من غير مسافات', 'The word must have no spaces')); var o = MX.get('acd', {}); o[k] = v; MX.set('acd', o); draw(); }, 'pri'))); }
     draw(); } });
   MX.feature('autocorrect', 'تصحيح وتوسيع تلقائي: كلماتك المختصرة بتتحول وانت بتكتب، وحرف كبير أول الجملة، وقاموسك الخاص', 'Auto-correct and expand while typing: your shortcuts turn into full words, sentence capitalization, your own dictionary (off by default)');
+});
+window.__mx && window.__mx.module('templates', function (MX) {
+  var h = MX.h, T = MX.T, TP = (MX.tpl = {});
+  var CATS = {
+    'صباح ومساء': ['صباح الخير ☀️ يومك جميل ومليان نجاح', 'صباح الورد 🌹 ربنا يجعل يومك أحلى من اللي فات', 'مساء الخير 🌙 تمسي على خير ومرتاح', 'مساء النور ✨ يارب ليلتك تكون هادية وجميلة', 'تصبح على خير 😴 أحلام سعيدة'],
+    'تهنئة': ['مبروك 🎉 من قلبي ألف مبروك وربنا يتمم لك على خير', 'ألف مبروك النجاح 🎓 كنت متأكد إنك هتعملها', 'كل سنة وانت طيب 🎂 وعقبال مية سنة', 'عيد سعيد 🌙 كل سنة وانت وأهلك بخير', 'رمضان كريم 🌙 تقبل الله منا ومنكم الصيام والقيام', 'جمعة مباركة 🤲 اللهم اغفر لنا وارحمنا'],
+    'شكر': ['شكرًا جدًا 🙏 مش هنسى وقفتك معايا', 'تسلم ايدك 🌹 ربنا يخليك', 'جزاك الله خير 🤲 فعلا ساعدتني كتير', 'ميرسي ليك 💛 ده من ذوقك'],
+    'اعتذار': ['آسف جدًا 🙏 مكنش قصدي خالص', 'معلش اتأخرت عليك، الدنيا زحمة 🙏', 'حقك عليا، وهحاول ما أكررهاش', 'آسف على التأخير في الرد، كنت مشغول'],
+    'ردود يومية': ['ثواني وأرد عليك 🙂', 'أنا في الطريق 🚗', 'مش فاضي دلوقتي، هكلمك بعدين', 'تمام، اتفقنا 👍', 'ممكن نأجلها شوية؟', 'ابعتلي التفاصيل لو سمحت', 'هراجع وأرجعلك', 'وصلت بالسلامة ✅'],
+    'عزاء ومواساة': ['البقاء لله، وإنا لله وإنا إليه راجعون 🤍 ربنا يرحمه ويصبركم', 'ربنا يشفيه ويقومه بالسلامة 🤲', 'ألف سلامة عليك 🌿 ربنا يعافيك']
+  };
+  TP.cats = CATS;
+  TP.count = function () { return Object.keys(CATS).reduce(function (s, k) { return s + CATS[k].length; }, 0); };
+  MX.addTool({ id: 'templates', group: 'chat', icon: '💌', ar: 'رسايل جاهزة للمناسبات (تهنئة، شكر، اعتذار...)', en: 'Ready messages for occasions (greetings, thanks, apology...)', run: function () {
+    var keys = Object.keys(CATS), cur = keys[0], body = h('div', { class: 'mx-card-b' }), m = MX.modal(T('رسايل جاهزة', 'Ready messages'), body);
+    function draw() { body.innerHTML = ''; body.appendChild(h('div', { class: 'mx-row' }, keys.map(function (k) { return MX.btn(k, function () { cur = k; draw(); }, k === cur ? 'pri' : ''); })));
+      body.appendChild(h('div', { class: 'mx-col' }, CATS[cur].map(function (t) { return h('button', { type: 'button', class: 'mx-b', dir: 'auto', style: 'text-align:start;white-space:normal;height:auto;padding:10px 14px', onclick: function () { MX.insert(t); m.close(); } }, t); }))); }
+    draw(); } });
+  MX.feature('templates', 'رسايل جاهزة للمناسبات: صباح ومساء، تهنئة، شكر، اعتذار، ردود يومية، مواساة (' + TP.count() + ' رسالة) بضغطة تتضاف', 'Ready messages for occasions: greetings, thanks, apology, daily replies, condolences (' + TP.count() + ' messages) insert in one tap');
+
+  var WIS = ['اللي ملوش كبير يشتري له كبير.', 'العلم في الصغر كالنقش على الحجر.', 'الصبر مفتاح الفرج.', 'من جدّ وجد ومن زرع حصد.', 'اطلبوا العلم من المهد إلى اللحد.', 'الوقت كالسيف، إن لم تقطعه قطعك.', 'جبر الخواطر عبادة.', 'القناعة كنز لا يفنى.', 'خير الكلام ما قل ودل.', 'ما ضاع حق وراءه مطالب.', 'الابتسامة صدقة.', 'اتأنّى تسلم.', 'رب أخ لك لم تلده أمك.', 'الصديق وقت الضيق.', 'اللي يخاف من العفريت يطلع له.', 'يوم لك ويوم عليك.', 'كل تأخيرة فيها خيرة.', 'الصحة تاج على رؤوس الأصحاء.', 'Be the change you wish to see.', 'Small steps every day.', 'Do it now, not later.', 'Stay curious.'];
+  TP.wis = WIS;
+  MX.addTool({ id: 'wisdom', group: 'chat', icon: '📜', ar: 'حكمة أو مثل عشوائي للرسالة', en: 'Random proverb or quote for a message', run: function () {
+    var cur = WIS[Math.floor(Math.random() * WIS.length)], out = h('div', { class: 'mx-quote', dir: 'auto' }, cur);
+    MX.modal(T('حكمة', 'Proverb'), h('div', { class: 'mx-card-b' }, out, h('div', { class: 'mx-row' }, MX.btn(T('غيّر', 'Another'), function () { var n; do { n = WIS[Math.floor(Math.random() * WIS.length)]; } while (n === cur && WIS.length > 1); cur = n; out.textContent = n; }), MX.btn(T('حطها في الرسالة', 'Insert in message'), function () { MX.insert(cur); MX.toast(T('اتضافت', 'Inserted')); }, 'pri')))); } });
+  MX.feature('wisdom', 'حكمة أو مثل عشوائي (' + WIS.length + ') تضيفه لرسالتك', 'Random proverb or quote (' + WIS.length + ') to add to your message');
+
+  /* clipboard history: remembers text copied on this page */
+  TP.clip = function () { return MX.get('clip', []); };
+  TP.addClip = function (t) { t = (t || '').trim(); if (!t) return; var l = TP.clip().filter(function (x) { return x !== t; }); l.unshift(t.slice(0, 500)); MX.set('clip', l.slice(0, 20)); };
+  document.addEventListener('copy', function () { if (!MX.get('clipOn', true)) return; try { var s = window.getSelection().toString(); if (!s) { var a = document.activeElement; if (a && a.value != null && a.selectionStart != null) s = a.value.slice(a.selectionStart, a.selectionEnd); } TP.addClip(s); } catch (e) {} }, true);
+  MX.addTool({ id: 'clip', group: 'tools', icon: '📋', ar: 'سجل النسخ: آخر 20 نص نسختهم', en: 'Copy history: your last 20 copied texts', run: function () {
+    var body = h('div', { class: 'mx-card-b' }), m = MX.modal(T('سجل النسخ', 'Copy history'), body);
+    function draw() { body.innerHTML = ''; var l = TP.clip(), cb = h('input', { type: 'checkbox', checked: MX.get('clipOn', true), onchange: function () { MX.set('clipOn', cb.checked); } });
+      body.appendChild(h('label', { class: 'mx-row' }, cb, T('سجّل اللي بنسخه (على جهازي بس)', 'Record what I copy (on this device only)')));
+      if (!l.length) body.appendChild(h('div', { class: 'mx-lbl' }, T('مفيش حاجة منسوخة لسه', 'Nothing copied yet')));
+      body.appendChild(h('div', { class: 'mx-col' }, l.map(function (t) { return h('button', { type: 'button', class: 'mx-b', dir: 'auto', style: 'text-align:start;white-space:normal;height:auto;padding:10px 14px', onclick: function () { MX.insert(t); m.close(); } }, t.slice(0, 160)); })));
+      body.appendChild(MX.btn(T('امسح السجل', 'Clear history'), function () { MX.set('clip', []); draw(); })); }
+    draw(); } });
+  MX.feature('clip', 'سجل النسخ: آخر 20 نص نسخته وإدراج أي واحد في الرسالة', 'Copy history: last 20 texts you copied, insert any into the message');
+
+  /* typing speed test */
+  TP.wpm = function (text, target, ms) { var words = text.trim().split(/\s+/).filter(Boolean).length, mins = ms / 60000, ok = 0, a = text.split(''), b = target.split(''); for (var i = 0; i < a.length; i++) if (a[i] === b[i]) ok++; return { wpm: mins ? Math.round(words / mins) : 0, acc: a.length ? Math.round(ok / a.length * 100) : 0 }; };
+  var SENT = ['سرعة الكتابة تتحسن بالتدريب كل يوم شوية', 'the quick brown fox jumps over the lazy dog', 'الصبر مفتاح الفرج والعلم نور', 'practice makes perfect so keep typing'];
+  MX.addTool({ id: 'typetest', group: 'more', icon: '⌨️', ar: 'اختبار سرعة الكتابة', en: 'Typing speed test', run: function () {
+    var tgt = SENT[Math.floor(Math.random() * SENT.length)], t0 = 0, box = h('div', { class: 'mx-quote', dir: 'auto' }, tgt), inp = h('input', { class: 'mx-in', dir: 'auto', style: 'width:100%', placeholder: T('اكتب الجملة هنا', 'Type the sentence here') }), res = h('div', { class: 'mx-lbl' });
+    inp.oninput = function () { if (!t0) t0 = Date.now(); if (inp.value.length >= tgt.length) { var r = TP.wpm(inp.value, tgt, Date.now() - t0); res.textContent = T('السرعة: ' + r.wpm + ' كلمة/دقيقة، الدقة: ' + r.acc + '%', 'Speed: ' + r.wpm + ' WPM, accuracy: ' + r.acc + '%'); } };
+    MX.modal(T('سرعة الكتابة', 'Typing test'), h('div', { class: 'mx-card-b' }, box, inp, res)); } });
+  MX.feature('typetest', 'اختبار سرعة الكتابة بكلمات في الدقيقة والدقة', 'Typing speed test with words per minute and accuracy');
 });
