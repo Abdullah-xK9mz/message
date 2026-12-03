@@ -3111,3 +3111,188 @@ window.__mx && window.__mx.module('more2', function (MX) {
   MX.addTool({ id: 'calories', group: 'prod', icon: '🍎', ar: 'عدّاد سعرات اليوم', en: 'Daily calorie counter', run: calUi });
   MX.feature('calories', 'عدّاد سعرات يومي بهدف قابل للتعديل وشريط يحمر لو عديته', 'Daily calorie counter with an adjustable goal and a bar that turns red past it');
 });
+/* savings, wishlist, debts, grades, weekly timetable */
+window.__mx && window.__mx.module('life2', function (MX) {
+  var h = MX.h, T = MX.T;
+  var L = MX.life2 = {};
+
+  /* ---------- savings jar ---------- */
+  var sav = L.sav = {
+    get: function () { return MX.get('sav.jar', { goal: 1000, name: '', ops: [] }); },
+    save: function (j) { MX.set('sav.jar', j); },
+    add: function (amount, note) { var j = sav.get(); j.ops.push({ a: amount, n: String(note || ''), d: new Date().toISOString().slice(0, 10) }); sav.save(j); return sav.total(); },
+    total: function () { return sav.get().ops.reduce(function (a, x) { return a + x.a; }, 0); },
+    setGoal: function (g, name) { var j = sav.get(); j.goal = g; if (name != null) j.name = name; sav.save(j); }
+  };
+  function savUi() {
+    var body = h('div', { class: 'mx-col' });
+    function render() {
+      body.innerHTML = '';
+      var j = sav.get(), tot = sav.total(), pct = Math.min(100, Math.round(100 * tot / (j.goal || 1)));
+      var gIn = h('input', { class: 'mx-in', type: 'number', value: String(j.goal), style: 'width:100px' });
+      var nIn = h('input', { class: 'mx-in', value: j.name || '', placeholder: T('بتوفر لإيه؟', 'Saving for?'), style: 'flex:1' });
+      function gl() { sav.setGoal(+gIn.value || 1000, nIn.value.trim()); render(); }
+      gIn.addEventListener('change', gl); nIn.addEventListener('change', gl);
+      body.appendChild(h('div', { class: 'mx-row' }, nIn, gIn));
+      body.appendChild(h('div', { class: 'mx-lbl', style: 'text-align:center;font-size:22px;font-weight:800' }, tot + ' / ' + j.goal + (tot >= j.goal ? ' 🎉' : '')));
+      body.appendChild(h('div', { style: 'height:10px;background:var(--border,#444);border-radius:5px;overflow:hidden' },
+        h('div', { style: 'height:100%;width:' + pct + '%;background:#f1c40f' })));
+      var a = h('input', { class: 'mx-in', type: 'number', placeholder: T('المبلغ', 'Amount'), style: 'flex:1' });
+      var nt = h('input', { class: 'mx-in', placeholder: T('ملاحظة', 'Note'), style: 'flex:2' });
+      body.appendChild(h('div', { class: 'mx-row' }, a, nt,
+        h('button', { type: 'button', class: 'mx-b', onclick: function () { if (+a.value) { sav.add(+a.value, nt.value.trim()); render(); } } }, '➕'),
+        h('button', { type: 'button', class: 'mx-b', onclick: function () { if (+a.value) { sav.add(-Math.abs(+a.value), nt.value.trim() || T('سحب', 'withdraw')); render(); } } }, '➖')));
+      j.ops.slice().reverse().slice(0, 20).forEach(function (o) {
+        body.appendChild(h('div', { class: 'mx-row', style: 'justify-content:space-between' },
+          h('span', { style: 'flex:1' }, o.d + ' ' + o.n),
+          h('b', { style: 'color:' + (o.a < 0 ? '#e74c3c' : '#27ae60') }, (o.a > 0 ? '+' : '') + o.a)));
+      });
+    }
+    render();
+    MX.modal(T('حصالتي 🐷', 'My savings jar 🐷'), body);
+  }
+  MX.addTool({ id: 'savings', group: 'prod', icon: '🐷', ar: 'حصالتي: ادخار بهدف', en: 'Savings jar with a goal', run: savUi });
+  MX.feature('savings', 'حصالة بإيداع وسحب وهدف وشريط تقدم أصفر', 'Savings jar with deposits, withdrawals, a goal and a yellow progress bar');
+
+  /* ---------- wishlist ---------- */
+  var wish = L.wish = {
+    list: function () { return MX.get('wish.list', []); },
+    save: function (l) { MX.set('wish.list', l); },
+    add: function (name, price, url) { var l = wish.list(); l.push({ n: String(name || ''), p: price || 0, u: String(url || ''), got: 0 }); wish.save(l); return l.length; },
+    toggle: function (i) { var l = wish.list(); if (l[i]) l[i].got = l[i].got ? 0 : 1; wish.save(l); },
+    del: function (i) { var l = wish.list(); l.splice(i, 1); wish.save(l); },
+    total: function () { return wish.list().filter(function (w) { return !w.got; }).reduce(function (a, x) { return a + x.p; }, 0); }
+  };
+  function wishUi() {
+    var body = h('div', { class: 'mx-col' });
+    function render() {
+      body.innerHTML = '';
+      body.appendChild(h('div', { class: 'mx-lbl', style: 'text-align:center' }, T('إجمالي اللي ناقص: ', 'Remaining total: ') + wish.total()));
+      var n = h('input', { class: 'mx-in', placeholder: T('الحاجة اللي عايزها', 'What you want'), style: 'flex:2' });
+      var p = h('input', { class: 'mx-in', type: 'number', min: '0', placeholder: T('السعر', 'Price'), style: 'flex:1' });
+      var u = h('input', { class: 'mx-in', placeholder: T('لينك (اختياري)', 'Link (optional)'), style: 'flex:2' });
+      body.appendChild(h('div', { class: 'mx-row', style: 'flex-wrap:wrap' }, n, p, u,
+        h('button', { type: 'button', class: 'mx-b', onclick: function () { if (n.value.trim()) { wish.add(n.value.trim(), +p.value || 0, u.value.trim()); render(); } } }, T('ضيف', 'Add'))));
+      wish.list().forEach(function (w, i) {
+        body.appendChild(h('div', { class: 'mx-row', style: 'justify-content:space-between' },
+          h('span', { style: 'flex:1;' + (w.got ? 'text-decoration:line-through;opacity:.6' : '') }, (w.got ? '✅ ' : '🎁 ') + w.n + (w.p ? ' · ' + w.p : '')),
+          h('span', { style: 'display:flex;gap:6px' },
+            h('button', { type: 'button', class: 'mx-b sm', onclick: function () { wish.toggle(i); render(); } }, w.got ? '↩' : '✓'),
+            h('button', { type: 'button', class: 'mx-b sm', onclick: function () { wish.del(i); render(); } }, '🗑'))));
+      });
+    }
+    render();
+    MX.modal(T('قايمة أمنياتي', 'My wishlist'), body);
+  }
+  MX.addTool({ id: 'wishlist', group: 'prod', icon: '🎁', ar: 'قايمة أمنياتي بالأسعار', en: 'Wishlist with prices', run: wishUi });
+  MX.feature('wishlist', 'قايمة أمنيات بأسعار وإجمالي الباقي وتعليم اللي اتجاب', 'Wishlist with prices, a remaining total, and bought checkmarks');
+
+  /* ---------- debts ---------- */
+  var debt = L.debt = {
+    list: function () { return MX.get('debt.list', []); },
+    save: function (l) { MX.set('debt.list', l); },
+    add: function (person, amount, mine) { var l = debt.list(); l.push({ p: String(person || ''), a: amount || 0, mine: mine ? 1 : 0, done: 0, d: new Date().toISOString().slice(0, 10) }); debt.save(l); return l.length; },
+    settle: function (i) { var l = debt.list(); if (l[i]) l[i].done = 1; debt.save(l); },
+    del: function (i) { var l = debt.list(); l.splice(i, 1); debt.save(l); },
+    sums: function () {
+      var owed = 0, owe = 0;
+      debt.list().forEach(function (d) { if (d.done) return; if (d.mine) owe += d.a; else owed += d.a; });
+      return { owed: owed, owe: owe };
+    }
+  };
+  function debtUi() {
+    var body = h('div', { class: 'mx-col' });
+    function render() {
+      body.innerHTML = '';
+      var s = debt.sums();
+      body.appendChild(h('div', { class: 'mx-row', style: 'justify-content:space-around' },
+        h('span', null, T('لي: ', 'Owed to me: '), h('b', { style: 'color:#27ae60' }, String(s.owed))),
+        h('span', null, T('عليّ: ', 'I owe: '), h('b', { style: 'color:#e74c3c' }, String(s.owe)))));
+      var p = h('input', { class: 'mx-in', placeholder: T('مين', 'Who'), style: 'flex:2' });
+      var a = h('input', { class: 'mx-in', type: 'number', min: '0', placeholder: T('المبلغ', 'Amount'), style: 'flex:1' });
+      body.appendChild(h('div', { class: 'mx-row' }, p, a,
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () { if (p.value.trim() && +a.value > 0) { debt.add(p.value.trim(), +a.value, false); render(); } } }, T('لي', 'To me')),
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () { if (p.value.trim() && +a.value > 0) { debt.add(p.value.trim(), +a.value, true); render(); } } }, T('عليّ', 'I owe'))));
+      debt.list().forEach(function (d, i) {
+        body.appendChild(h('div', { class: 'mx-row', style: 'justify-content:space-between;' + (d.done ? 'opacity:.5' : '') },
+          h('span', { style: 'flex:1' }, (d.done ? '✅ ' : d.mine ? '🔴 ' : '🟢 ') + d.p + ' · ' + d.a + ' · ' + d.d),
+          h('span', { style: 'display:flex;gap:6px' },
+            !d.done ? h('button', { type: 'button', class: 'mx-b sm', onclick: function () { debt.settle(i); render(); } }, T('اتسدد', 'Settle')) : null,
+            h('button', { type: 'button', class: 'mx-b sm', onclick: function () { debt.del(i); render(); } }, '🗑'))));
+      });
+    }
+    render();
+    MX.modal(T('فلوس عند الناس', 'Money with people'), body);
+  }
+  MX.addTool({ id: 'debts', group: 'prod', icon: '🤝', ar: 'فلوس ليا وعليّا', en: 'Money owed to me / by me', run: debtUi });
+  MX.feature('debts', 'سجل الفلوس اللي ليك وعليك عند الناس مع إجمالي كل جهة', 'Track money people owe you and you owe them, with totals');
+
+  /* ---------- grades ---------- */
+  var grd = L.grd = {
+    list: function () { return MX.get('grd.list', []); },
+    save: function (l) { MX.set('grd.list', l); },
+    add: function (subj, score, max) { var l = grd.list(); l.push({ s: String(subj || ''), v: score || 0, m: max || 100, d: new Date().toISOString().slice(0, 10) }); grd.save(l); return l.length; },
+    del: function (i) { var l = grd.list(); l.splice(i, 1); grd.save(l); },
+    avg: function () {
+      var l = grd.list(); if (!l.length) return 0;
+      var v = 0, m = 0;
+      l.forEach(function (g) { v += g.v; m += g.m; });
+      return m ? Math.round(1000 * v / m) / 10 : 0;
+    }
+  };
+  function grdUi() {
+    var body = h('div', { class: 'mx-col' });
+    function render() {
+      body.innerHTML = '';
+      var avg = grd.avg();
+      body.appendChild(h('div', { class: 'mx-lbl', style: 'text-align:center;font-size:20px;font-weight:800' },
+        T('المتوسط: ', 'Average: ') + avg + '% ' + (avg >= 85 ? '🌟' : avg >= 60 ? '👍' : avg ? '💪' : '')));
+      var s = h('input', { class: 'mx-in', placeholder: T('المادة', 'Subject'), style: 'flex:2' });
+      var v = h('input', { class: 'mx-in', type: 'number', min: '0', placeholder: T('الدرجة', 'Score'), style: 'flex:1' });
+      var m = h('input', { class: 'mx-in', type: 'number', min: '1', value: '100', style: 'flex:1' });
+      body.appendChild(h('div', { class: 'mx-row' }, s, v, m,
+        h('button', { type: 'button', class: 'mx-b', onclick: function () { if (s.value.trim()) { grd.add(s.value.trim(), +v.value || 0, +m.value || 100); render(); } } }, T('ضيف', 'Add'))));
+      grd.list().slice().reverse().forEach(function (g) {
+        var i = grd.list().indexOf(g), pct = g.m ? Math.round(100 * g.v / g.m) : 0;
+        body.appendChild(h('div', { class: 'mx-row', style: 'justify-content:space-between' },
+          h('span', { style: 'flex:1' }, g.s + ' · ' + g.v + '/' + g.m + ' (' + pct + '%)'),
+          h('button', { type: 'button', class: 'mx-b sm', onclick: function () { grd.del(i); render(); } }, '🗑')));
+      });
+    }
+    render();
+    MX.modal(T('درجاتي', 'My grades'), body);
+  }
+  MX.addTool({ id: 'grades', group: 'prod', icon: '📊', ar: 'سجل الدرجات والمتوسط', en: 'Grades log & average', run: grdUi });
+  MX.feature('grades', 'سجل درجات المواد مع النسبة لكل مادة والمتوسط العام', 'Grades log with per-subject percentage and an overall average');
+
+  /* ---------- weekly timetable ---------- */
+  var tt = L.tt = {
+    get: function () { return MX.get('tt.grid', {}); },
+    set: function (day, slot, txt) { var g = tt.get(); (g[day] = g[day] || {})[slot] = txt; MX.set('tt.grid', g); }
+  };
+  var days = [T('السبت', 'Sat'), T('الأحد', 'Sun'), T('الاتنين', 'Mon'), T('التلات', 'Tue'), T('الأربع', 'Wed'), T('الخميس', 'Thu'), T('الجمعة', 'Fri')];
+  function ttUi() {
+    var body = h('div', { class: 'mx-col' });
+    var g = tt.get();
+    var tbl = h('div', { style: 'overflow-x:auto' });
+    var table = h('table', { style: 'border-collapse:collapse;width:100%;font-size:12px;table-layout:fixed' });
+    var head = h('tr', null, h('th', { style: 'padding:4px' }, '#'));
+    days.forEach(function (d) { head.appendChild(h('th', { style: 'padding:4px;border-bottom:1px solid var(--border,#444)' }, d)); });
+    table.appendChild(head);
+    for (var slot = 1; slot <= 6; slot++) (function (slot) {
+      var tr = h('tr', null, h('td', { style: 'padding:2px;opacity:.6' }, String(slot)));
+      days.forEach(function (d) {
+        var inp = h('input', { class: 'mx-in', style: 'width:100%;min-width:0;padding:4px;font-size:12px;box-sizing:border-box', value: (g[d] && g[d][slot]) || '' });
+        inp.addEventListener('change', function () { tt.set(d, slot, inp.value); });
+        tr.appendChild(h('td', { style: 'padding:2px' }, inp));
+      });
+      table.appendChild(tr);
+    })(slot);
+    tbl.appendChild(table);
+    body.appendChild(tbl);
+    body.appendChild(h('div', { class: 'mx-lbl' }, T('اكتب في أي خانة، بتحفظ لوحدها.', 'Type in any cell, it saves automatically.')));
+    MX.modal(T('جدول أسبوعي', 'Weekly timetable'), body);
+  }
+  MX.addTool({ id: 'timetable', group: 'prod', icon: '🗓', ar: 'جدول أسبوعي (حصص/مذاكرة)', en: 'Weekly timetable', run: ttUi });
+  MX.feature('timetable', 'جدول أسبوعي ٧ أيام × ٦ خانات بيتحفظ تلقائي، مناسب للحصص والمذاكرة', 'Weekly 7-day × 6-slot timetable that saves automatically');
+});
