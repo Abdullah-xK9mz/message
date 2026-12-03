@@ -3,7 +3,7 @@
   if (window.__mx) return;
   var MX = (window.__mx = { v: '1.0', mods: [], feats: [] });
   var LS = 'mx.v1';
-  var AR = function () { return (document.documentElement.lang || 'ar') !== 'en'; };
+  var AR = function () { var l = ''; try { l = localStorage.getItem('handle-locale') || ''; } catch (e) {} l = l || document.documentElement.lang || 'ar'; return l.slice(0, 2) !== 'en'; };
   var T = (MX.T = function (a, e) { return AR() ? a : e; });
   var st = {};
   try { st = JSON.parse(localStorage.getItem(LS) || '{}'); } catch (e) { st = {}; }
@@ -1208,8 +1208,8 @@ window.__mx && window.__mx.module('look', function (MX) {
   var DEF = { fs: 0, rad: 0, gap: 0, font: '', bidi: false, motion: false, accent: '', bg: '', bgimg: '' };
   function cfg() { var c = MX.get('look', {}); var o = {}; for (var k in DEF) o[k] = c[k] === undefined ? DEF[k] : c[k]; return o; }
   function save(c) { MX.set('look', c); apply(); }
-  var FONTS = { '': T('الافتراضي', 'Default'), 'Georgia,serif': 'Serif', 'ui-monospace,Menlo,Consolas,monospace': 'Mono', 'Tahoma,Arial,sans-serif': 'Tahoma', 'Trebuchet MS,sans-serif': 'Trebuchet', 'Comic Sans MS,cursive': 'Casual' };
-  var BGS = [['', T('الأصلية', 'Original')], ['#0b141a', T('داكن', 'Dark')], ['#101820', T('أزرق ليلي', 'Night blue')], ['#1a1410', T('بني', 'Brown')], ['#0f1a14', T('أخضر غامق', 'Deep green')], ['linear-gradient(160deg,#1a1033,#0b1d3a)', T('بنفسجي/أزرق', 'Violet/blue')], ['linear-gradient(160deg,#2b1200,#3a0b1d)', T('غروب', 'Sunset')], ['#f4efe6', T('فاتح', 'Light')], ['#e7f0ea', T('أخضر فاتح', 'Light green')]];
+  function FONTS() { return { '': T('الافتراضي', 'Default'), 'Georgia,serif': 'Serif', 'ui-monospace,Menlo,Consolas,monospace': 'Mono', 'Tahoma,Arial,sans-serif': 'Tahoma', 'Trebuchet MS,sans-serif': 'Trebuchet', 'Comic Sans MS,cursive': 'Casual' }; }
+  function BGS() { return [['', T('الأصلية', 'Original')], ['#0b141a', T('داكن', 'Dark')], ['#101820', T('أزرق ليلي', 'Night blue')], ['#1a1410', T('بني', 'Brown')], ['#0f1a14', T('أخضر غامق', 'Deep green')], ['linear-gradient(160deg,#1a1033,#0b1d3a)', T('بنفسجي/أزرق', 'Violet/blue')], ['linear-gradient(160deg,#2b1200,#3a0b1d)', T('غروب', 'Sunset')], ['#f4efe6', T('فاتح', 'Light')], ['#e7f0ea', T('أخضر فاتح', 'Light green')]]; }
   function apply() {
     var c = cfg(), css = [], root = document.documentElement;
     if (c.fs) css.push('[data-message-bubble] .chat-message-text{font-size:' + c.fs + 'px!important;line-height:1.5!important}');
@@ -1226,24 +1226,24 @@ window.__mx && window.__mx.module('look', function (MX) {
   apply();
   function look() {
     var body = h('div', { class: 'mx-card-b' }), m = MX.modal(T('المظهر', 'Appearance'), body);
-    function slider(label, key, min, max, unit) {
+    function slider(label, key, min, max, unit, dv) {
       var c = cfg(), val = h('span', { class: 'mx-lbl' }, c[key] ? c[key] + unit : T('الافتراضي', 'Default'));
-      var r = h('input', { type: 'range', min: min, max: max, value: c[key] || min, style: 'flex:1;min-width:0', oninput: function () { var cc = cfg(); cc[key] = +r.value; val.textContent = r.value + unit; save(cc); } });
-      return h('div', null, h('div', { class: 'mx-row', style: 'justify-content:space-between' }, h('span', null, label), val), h('div', { class: 'mx-row' }, r, MX.btn('↺', function () { var cc = cfg(); cc[key] = 0; save(cc); r.value = min; val.textContent = T('الافتراضي', 'Default'); }, 'sm')));
+      var r = h('input', { type: 'range', min: min, max: max, value: c[key] || dv, style: 'flex:1;min-width:0', oninput: function () { var cc = cfg(); cc[key] = +r.value; val.textContent = r.value + unit; save(cc); } });
+      return h('div', null, h('div', { class: 'mx-row', style: 'justify-content:space-between' }, h('span', null, label), val), h('div', { class: 'mx-row' }, r, MX.btn('↺', function () { var cc = cfg(); cc[key] = 0; save(cc); r.value = dv; val.textContent = T('الافتراضي', 'Default'); }, 'sm')));
     }
     function toggle(label, key) { var c = cfg(), cb = h('input', { type: 'checkbox', checked: !!c[key] }); cb.onchange = function () { var cc = cfg(); cc[key] = cb.checked; save(cc); }; return h('label', { class: 'mx-row' }, cb, label); }
-    var fsel = h('select', { class: 'mx-in', onchange: function (e) { var c = cfg(); c.font = e.target.value; save(c); } }, Object.keys(FONTS).map(function (k) { return h('option', { value: k, selected: cfg().font === k }, FONTS[k]); }));
+    var fsel = h('select', { class: 'mx-in', onchange: function (e) { var c = cfg(); c.font = e.target.value; save(c); } }, (function () { var F = FONTS(); return Object.keys(F).map(function (k) { return h('option', { value: k, selected: cfg().font === k }, F[k]); }); })());
     var col = h('input', { type: 'color', value: cfg().accent || '#d4a84b', style: 'width:44px;height:36px;border:0;background:none;padding:0', onchange: function (e) { var c = cfg(); c.accent = e.target.value; save(c); } });
-    var bgrow = h('div', { class: 'mx-row' }, BGS.map(function (b) { return h('button', { type: 'button', class: 'mx-b sm', style: 'background:' + (b[0] || 'var(--secondary)') + ';color:' + (/f4efe6|e7f0ea/.test(b[0]) ? '#111' : 'inherit'), onclick: function () { var c = cfg(); c.bg = b[0]; c.bgimg = ''; save(c); } }, b[1]); }));
+    var bgrow = h('div', { class: 'mx-row' }, BGS().map(function (b) { return h('button', { type: 'button', class: 'mx-b sm', style: 'background:' + (b[0] || 'var(--secondary)') + ';color:' + (/f4efe6|e7f0ea/.test(b[0]) ? '#111' : 'inherit'), onclick: function () { var c = cfg(); c.bg = b[0]; c.bgimg = ''; save(c); } }, b[1]); }));
     var file = h('input', { type: 'file', accept: 'image/*', style: 'display:none', onchange: function () {
       var f = file.files[0]; if (!f) return; var img = new Image(), u = URL.createObjectURL(f);
       img.onload = function () { var s = Math.min(1, 1000 / Math.max(img.width, img.height)), cv = h('canvas'); cv.width = img.width * s; cv.height = img.height * s; cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
         var c = cfg(); c.bgimg = cv.toDataURL('image/jpeg', 0.7); save(c); MX.toast(T('اتغيرت الخلفية', 'Wallpaper set')); URL.revokeObjectURL(u); };
       img.src = u; } });
     body.append(
-      slider(T('حجم خط الرسايل', 'Message font size'), 'fs', 12, 26, 'px'),
-      slider(T('استدارة الفقاعات', 'Bubble roundness'), 'rad', 2, 32, 'px'),
-      slider(T('المسافة بين الرسايل', 'Message spacing'), 'gap', 1, 14, 'px'),
+      slider(T('حجم خط الرسايل', 'Message font size'), 'fs', 12, 26, 'px', 14),
+      slider(T('استدارة الفقاعات', 'Bubble roundness'), 'rad', 2, 32, 'px', 12),
+      slider(T('المسافة بين الرسايل', 'Message spacing'), 'gap', 1, 14, 'px', 4),
       h('div', null, h('div', { class: 'mx-lbl' }, T('نوع الخط', 'Font')), fsel),
       h('div', { class: 'mx-row' }, h('span', null, T('لون مميز مخصص', 'Custom accent color')), col, MX.btn(T('إلغاء', 'Reset'), function () { var c = cfg(); c.accent = ''; save(c); col.value = '#d4a84b'; }, 'sm')),
       h('div', null, h('div', { class: 'mx-lbl' }, T('خلفية المحادثة', 'Chat wallpaper')), bgrow),
