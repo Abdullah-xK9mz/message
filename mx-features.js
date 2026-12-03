@@ -2676,3 +2676,216 @@ window.__mx && window.__mx.module('guard', function (MX) {
   MX.addTool({ id: 'guard', group: 'privacy', icon: '🛡', ar: 'الحارس: أرشيف ورسايل محذوفة', en: 'Guard: archive & deleted messages', run: viewer });
   MX.feature('guard', 'الحارس: أرشيف تلقائي للرسايل اللي تشوفها، وبيحتفظ بالرسايل المحذوفة ويبلغك لما رسالة تتمسح', 'Guard: auto-archive of messages you see; keeps deleted ones and alerts you when a message is deleted');
 });
+/* study & life pack: flashcards, mood, goals, reading log, homework */
+window.__mx && window.__mx.module('study', function (MX) {
+  var h = MX.h, T = MX.T;
+  function today() { return new Date().toISOString().slice(0, 10); }
+  function esc(s) { return String(s == null ? '' : s); }
+  var S = MX.study = {};
+
+  /* ---------- flashcards ---------- */
+  var fc = S.fc = {
+    decks: function () { return MX.get('fc.decks', {}); },
+    save: function (d) { MX.set('fc.decks', d); },
+    add: function (deck, front, back) {
+      var d = fc.decks(); (d[deck] = d[deck] || []).push({ f: esc(front), b: esc(back) }); fc.save(d);
+      return d[deck].length;
+    },
+    del: function (deck, i) { var d = fc.decks(); if (d[deck]) { d[deck].splice(i, 1); if (!d[deck].length) delete d[deck]; fc.save(d); } },
+    review: function (deck) {
+      var d = fc.decks(); var cards = (d[deck] || []).slice();
+      for (var i = cards.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = cards[i]; cards[i] = cards[j]; cards[j] = t; }
+      return cards;
+    }
+  };
+  function fcUi() {
+    var d = fc.decks(), names = Object.keys(d);
+    var body = h('div', { class: 'mx-col' });
+    function home() {
+      body.innerHTML = ''; d = fc.decks(); names = Object.keys(d);
+      var nameIn = h('input', { class: 'mx-in', placeholder: T('اسم مجموعة جديدة (مثال: كلمات إنجليزي)', 'New deck name (e.g. English words)') });
+      body.appendChild(h('div', { class: 'mx-row' }, nameIn, h('button', { type: 'button', class: 'mx-b', onclick: function () { if (nameIn.value.trim()) { fc.add(nameIn.value.trim(), T('كارت أول: عدّله', 'First card: edit me'), '—'); home(); } } }, T('أنشئ', 'Create'))));
+      if (!names.length) body.appendChild(h('div', { class: 'mx-lbl' }, T('مفيش مجموعات لسه', 'No decks yet')));
+      names.forEach(function (n) {
+        body.appendChild(h('div', { class: 'mx-row', style: 'justify-content:space-between' },
+          h('span', null, n + ' (' + d[n].length + ')'),
+          h('span', { style: 'display:flex;gap:6px' },
+            h('button', { type: 'button', class: 'mx-b sm', onclick: function () { manage(n); } }, T('الكروت', 'Cards')),
+            h('button', { type: 'button', class: 'mx-b sm', onclick: function () { review(n); } }, T('راجع ▶', 'Review ▶')))));
+      });
+    }
+    function manage(n) {
+      body.innerHTML = ''; d = fc.decks();
+      body.appendChild(h('div', { class: 'mx-lbl' }, n));
+      var f = h('input', { class: 'mx-in', placeholder: T('السؤال / الكلمة', 'Front / word') }), b = h('input', { class: 'mx-in', placeholder: T('الإجابة / المعنى', 'Back / meaning') });
+      body.appendChild(h('div', { class: 'mx-col', style: 'gap:6px' }, f, b, h('button', { type: 'button', class: 'mx-b', onclick: function () { if (f.value.trim()) { fc.add(n, f.value.trim(), b.value.trim() || '—'); manage(n); } } }, T('ضيف كارت', 'Add card'))));
+      (d[n] || []).forEach(function (c, i) {
+        body.appendChild(h('div', { class: 'mx-row', style: 'justify-content:space-between' },
+          h('span', { style: 'flex:1' }, c.f + ' → ' + c.b),
+          h('button', { type: 'button', class: 'mx-b sm', onclick: function () { fc.del(n, i); manage(n); } }, '🗑')));
+      });
+      body.appendChild(h('button', { type: 'button', class: 'mx-b sm', onclick: home }, T('رجوع', 'Back')));
+    }
+    function review(n) {
+      var cards = fc.review(n), i = 0, flip = false, ok = 0;
+      var card = h('button', { type: 'button', class: 'mx-b', style: 'min-height:110px;font-size:19px;white-space:pre-wrap' });
+      var st = h('div', { class: 'mx-lbl', style: 'text-align:center' });
+      function show() {
+        if (i >= cards.length) { card.textContent = T('خلصت المراجعة! عرفت ', 'Review done! Knew ') + ok + '/' + cards.length + ' 🎉'; st.textContent = ''; return; }
+        card.textContent = flip ? cards[i].b : cards[i].f;
+        st.textContent = (i + 1) + '/' + cards.length + (flip ? '' : ' · ' + T('اضغط الكارت للإجابة', 'Tap card for answer'));
+      }
+      card.addEventListener('click', function () { if (i < cards.length) { if (!flip) flip = true; else { flip = false; i++; } show(); } });
+      var knew = h('button', { type: 'button', class: 'mx-b sm', onclick: function () { ok++; flip = false; i++; show(); } }, T('✓ عرفتها', '✓ Knew it'));
+      body.innerHTML = '';
+      body.append(h('div', { class: 'mx-lbl' }, n), card, h('div', { class: 'mx-row', style: 'justify-content:center' }, knew), st,
+        h('button', { type: 'button', class: 'mx-b sm', onclick: home }, T('رجوع', 'Back')));
+      show();
+    }
+    home();
+    MX.modal(T('فلاش كاردز للمذاكرة', 'Study flashcards'), body);
+  }
+  MX.addTool({ id: 'flashcards', group: 'prod', icon: '🎴', ar: 'فلاش كاردز للمذاكرة', en: 'Study flashcards', run: fcUi });
+  MX.feature('flashcards', 'فلاش كاردز: مجموعات كروت سؤال وجواب بمراجعة عشوائية وعدّاد عرفتها', 'Flashcards: question/answer decks with shuffled review and a knew-it counter');
+
+  /* ---------- mood tracker ---------- */
+  var mood = S.mood = {
+    log: function () { return MX.get('mood.log', {}); },
+    set: function (m) { var l = mood.log(); l[today()] = m; MX.set('mood.log', l); return Object.keys(l).length; },
+    week: function () {
+      var l = mood.log(), out = [];
+      for (var i = 6; i >= 0; i--) { var d = new Date(Date.now() - i * 864e5).toISOString().slice(0, 10); out.push([d, l[d] || null]); }
+      return out;
+    }
+  };
+  var moods = [['😄', T('مبسوط', 'Happy')], ['🙂', T('كويس', 'Good')], ['😐', T('عادي', 'Meh')], ['😔', T('زعلان', 'Sad')], ['😤', T('متوتر', 'Stressed')]];
+  function moodUi() {
+    var body = h('div', { class: 'mx-col' });
+    var todayM = mood.log()[today()];
+    body.appendChild(h('div', { class: 'mx-lbl', style: 'text-align:center' }, T('حاسس بإيه النهارده؟', 'How do you feel today?') + (todayM ? ' · ' + todayM : '')));
+    body.appendChild(h('div', { class: 'mx-row', style: 'justify-content:center;gap:6px' }, moods.map(function (m) {
+      return h('button', { type: 'button', class: 'mx-b', style: 'font-size:24px;height:52px;flex:1;padding:0', onclick: function () { mood.set(m[0]); MX.toast(m[0] + ' ' + m[1]); moodUi_rerender(); } }, m[0]);
+    })));
+    var wk = h('div', { class: 'mx-row', style: 'justify-content:center;gap:8px;font-size:20px' });
+    body.appendChild(wk);
+    var names = [T('ح', 'Su'), T('ن', 'Mo'), T('ث', 'Tu'), T('ر', 'We'), T('خ', 'Th'), T('ج', 'Fr'), T('س', 'Sa')];
+    function moodUi_rerender() {
+      wk.innerHTML = '';
+      mood.week().forEach(function (x) {
+        var dt = new Date(x[0] + 'T00:00:00');
+        wk.appendChild(h('div', { class: 'mx-col', style: 'align-items:center;gap:2px' },
+          h('span', { style: 'font-size:11px;opacity:.6' }, names[dt.getDay()]),
+          h('span', null, x[1] || '·')));
+      });
+    }
+    moodUi_rerender();
+    MX.modal(T('مزاجي اليومي', 'Daily mood'), body);
+  }
+  MX.addTool({ id: 'mood', group: 'prod', icon: '😊', ar: 'مزاجي اليومي', en: 'Daily mood tracker', run: moodUi });
+  MX.feature('mood', 'سجل مزاجك اليومي بإيموجي وشوف أسبوعك في سطر واحد', 'Log your daily mood with an emoji and see your week at a glance');
+
+  /* ---------- goals ---------- */
+  var goals = S.goals = {
+    list: function () { return MX.get('goals.list', []); },
+    save: function (l) { MX.set('goals.list', l); },
+    add: function (title, target) { var l = goals.list(); l.push({ t: esc(title), target: target || 1, done: 0 }); goals.save(l); return l.length; },
+    step: function (i) { var l = goals.list(); if (l[i] && l[i].done < l[i].target) l[i].done++; goals.save(l); return l[i] && l[i].done; },
+    del: function (i) { var l = goals.list(); l.splice(i, 1); goals.save(l); }
+  };
+  function goalsUi() {
+    var body = h('div', { class: 'mx-col' });
+    function render() {
+      body.innerHTML = '';
+      var t = h('input', { class: 'mx-in', placeholder: T('هدف جديد (مثال: أذاكر رياضة)', 'New goal (e.g. study math)'), style: 'flex:2' });
+      var tg = h('input', { class: 'mx-in', type: 'number', min: '1', value: '7', style: 'flex:1', title: T('الهدف كام مرة', 'How many times') });
+      body.appendChild(h('div', { class: 'mx-row' }, t, tg, h('button', { type: 'button', class: 'mx-b', onclick: function () { if (t.value.trim()) { goals.add(t.value.trim(), parseInt(tg.value, 10) || 1); render(); } } }, T('ضيف', 'Add'))));
+      var l = goals.list();
+      if (!l.length) body.appendChild(h('div', { class: 'mx-lbl' }, T('مفيش أهداف لسه', 'No goals yet')));
+      l.forEach(function (g, i) {
+        var pct = Math.round(100 * g.done / g.target);
+        body.appendChild(h('div', { class: 'mx-col', style: 'gap:3px' },
+          h('div', { class: 'mx-row', style: 'justify-content:space-between' },
+            h('span', null, (g.done >= g.target ? '✅ ' : '') + g.t),
+            h('span', { style: 'display:flex;gap:6px;align-items:center' },
+              h('span', { class: 'mx-lbl' }, g.done + '/' + g.target),
+              h('button', { type: 'button', class: 'mx-b sm', onclick: function () { goals.step(i); render(); } }, '+1'),
+              h('button', { type: 'button', class: 'mx-b sm', onclick: function () { goals.del(i); render(); } }, '🗑'))),
+          h('div', { style: 'height:6px;background:var(--border,#444);border-radius:3px;overflow:hidden' },
+            h('div', { style: 'height:100%;width:' + pct + '%;background:#27ae60;transition:width .3s' }))));
+      });
+    }
+    render();
+    MX.modal(T('أهدافي', 'My goals'), body);
+  }
+  MX.addTool({ id: 'goals', group: 'prod', icon: '🎯', ar: 'أهدافي بشرائط تقدم', en: 'Goals with progress bars', run: goalsUi });
+  MX.feature('goals', 'أهداف شخصية بعدّاد مرات وشريط تقدم أخضر', 'Personal goals with a tally and green progress bar');
+
+  /* ---------- reading log ---------- */
+  var reads = S.reads = {
+    list: function () { return MX.get('reads.list', []); },
+    save: function (l) { MX.set('reads.list', l); },
+    add: function (title, pages) { var l = reads.list(); l.push({ t: esc(title), pages: pages || 0, read: 0 }); reads.save(l); return l.length; },
+    addPages: function (i, n) { var l = reads.list(); if (l[i]) { l[i].read = Math.min(l[i].pages || 1e9, (l[i].read || 0) + n); } reads.save(l); return l[i] && l[i].read; },
+    del: function (i) { var l = reads.list(); l.splice(i, 1); reads.save(l); }
+  };
+  function readsUi() {
+    var body = h('div', { class: 'mx-col' });
+    function render() {
+      body.innerHTML = '';
+      var t = h('input', { class: 'mx-in', placeholder: T('اسم الكتاب', 'Book title'), style: 'flex:2' });
+      var p = h('input', { class: 'mx-in', type: 'number', min: '1', placeholder: T('الصفحات', 'Pages'), style: 'flex:1' });
+      body.appendChild(h('div', { class: 'mx-row' }, t, p, h('button', { type: 'button', class: 'mx-b', onclick: function () { if (t.value.trim()) { reads.add(t.value.trim(), parseInt(p.value, 10) || 0); render(); } } }, T('ضيف', 'Add'))));
+      var l = reads.list();
+      if (!l.length) body.appendChild(h('div', { class: 'mx-lbl' }, T('مفيش كتب لسه', 'No books yet')));
+      l.forEach(function (b, i) {
+        var pct = b.pages ? Math.round(100 * (b.read || 0) / b.pages) : 0;
+        body.appendChild(h('div', { class: 'mx-row', style: 'justify-content:space-between' },
+          h('span', { style: 'flex:1' }, (pct >= 100 && b.pages ? '🏅 ' : '📖 ') + b.t + (b.pages ? ' · ' + (b.read || 0) + '/' + b.pages + ' (' + pct + '%)' : '')),
+          h('span', { style: 'display:flex;gap:6px' },
+            h('button', { type: 'button', class: 'mx-b sm', onclick: function () { reads.addPages(i, 10); render(); } }, '+10'),
+            h('button', { type: 'button', class: 'mx-b sm', onclick: function () { reads.del(i); render(); } }, '🗑'))));
+      });
+    }
+    render();
+    MX.modal(T('سجل قراءتي', 'My reading log'), body);
+  }
+  MX.addTool({ id: 'reading', group: 'prod', icon: '📚', ar: 'سجل قراءتي (كتب وصفحات)', en: 'Reading log (books & pages)', run: readsUi });
+  MX.feature('reading', 'سجل الكتب اللي بتقراها مع نسبة الإنجاز وميدالية عند الانتهاء', 'Reading log with completion percentage and a medal when finished');
+
+  /* ---------- homework ---------- */
+  var hw = S.hw = {
+    list: function () { return MX.get('hw.list', []); },
+    save: function (l) { MX.set('hw.list', l); },
+    add: function (subj, task, due) { var l = hw.list(); l.push({ s: esc(subj), t: esc(task), due: due || '', done: 0 }); hw.save(l); return l.length; },
+    toggle: function (i) { var l = hw.list(); if (l[i]) l[i].done = l[i].done ? 0 : 1; hw.save(l); },
+    del: function (i) { var l = hw.list(); l.splice(i, 1); hw.save(l); },
+    left: function (due) { if (!due) return null; return Math.ceil((new Date(due + 'T00:00:00') - new Date(today() + 'T00:00:00')) / 864e5); }
+  };
+  function hwUi() {
+    var body = h('div', { class: 'mx-col' });
+    function render() {
+      body.innerHTML = '';
+      var s = h('input', { class: 'mx-in', placeholder: T('المادة', 'Subject'), style: 'flex:1' });
+      var t = h('input', { class: 'mx-in', placeholder: T('الواجب', 'Task'), style: 'flex:2' });
+      var d = h('input', { class: 'mx-in', type: 'date', style: 'flex:1' });
+      body.appendChild(h('div', { class: 'mx-row', style: 'flex-wrap:wrap' }, s, t, d, h('button', { type: 'button', class: 'mx-b', onclick: function () { if (t.value.trim()) { hw.add(s.value.trim() || '-', t.value.trim(), d.value); render(); } } }, T('ضيف', 'Add'))));
+      var l = hw.list().slice().sort(function (a, b) { return (a.done - b.done) || ((a.due || '9999') < (b.due || '9999') ? -1 : 1); });
+      if (!l.length) body.appendChild(h('div', { class: 'mx-lbl' }, T('مفيش واجبات 🎉', 'No homework 🎉')));
+      var orig = hw.list();
+      l.forEach(function (w) {
+        var i = orig.indexOf(w);
+        var left = hw.left(w.due);
+        var tag = w.done ? '✅' : left === null ? '⬜' : left < 0 ? '🔴 ' + T('فات', 'late') : left === 0 ? '🟠 ' + T('النهارده', 'today') : left === 1 ? '🟡 ' + T('بكرة', 'tmrw') : '🟢 ' + left + 'd';
+        body.appendChild(h('div', { class: 'mx-row', style: 'justify-content:space-between' },
+          h('span', { style: 'flex:1;' + (w.done ? 'text-decoration:line-through;opacity:.6' : '') }, tag + ' ' + w.s + ': ' + w.t),
+          h('span', { style: 'display:flex;gap:6px' },
+            h('button', { type: 'button', class: 'mx-b sm', onclick: function () { hw.toggle(i); render(); } }, w.done ? '↩' : '✓'),
+            h('button', { type: 'button', class: 'mx-b sm', onclick: function () { hw.del(i); render(); } }, '🗑'))));
+      });
+    }
+    render();
+    MX.modal(T('واجباتي', 'My homework'), body);
+  }
+  MX.addTool({ id: 'homework', group: 'prod', icon: '📓', ar: 'واجباتي بمواعيد التسليم', en: 'Homework with due dates', run: hwUi });
+  MX.feature('homework', 'واجبات المدرسة مرتبة بموعد التسليم مع إشارات (فات/النهارده/بكرة)', 'School homework sorted by due date with late/today/tomorrow flags');
+});
