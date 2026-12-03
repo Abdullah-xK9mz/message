@@ -2187,3 +2187,33 @@ window.__mx && window.__mx.module('compose', function (MX) {
       var inp = h('input', { class: 'mx-in', placeholder: T('رد جديد', 'New reply'), style: 'flex:1' }); body.appendChild(h('div', { class: 'mx-row' }, inp, MX.btn(T('أضف', 'Add'), function () { if (!inp.value.trim()) return; var a = MX.get('qr', QR0).slice(); a.push(inp.value.trim()); MX.set('qr', a); draw(); }, 'pri'), MX.btn(T('رجّع الأصلي', 'Reset'), function () { MX.set('qr', QR0); draw(); }))); }
     draw(); });
 });
+window.__mx && window.__mx.module('auto', function (MX) {
+  var h = MX.h, T = MX.T, AC = (MX.auto = {});
+  var DEF = { teh: 'the', dont: "don't", im: "I'm", cant: "can't", wont: "won't", thx: 'thanks', pls: 'please', omw: 'on my way', brb: 'be right back', 'انشاءالله': 'إن شاء الله', 'مشاءالله': 'ما شاء الله', 'اللة': 'الله', 'انا': 'أنا', 'اذا': 'إذا', 'الى': 'إلى' };
+  AC.dict = function () { return Object.assign({}, DEF, MX.get('acd', {})); };
+  AC.apply = function (text, caret) {
+    var before = text.slice(0, caret), m = before.match(/([^\s]+)\s$/); if (!m) return null; var w = m[1], d = AC.dict(), rep = d[w] || d[w.toLowerCase()];
+    if (MX.get('ac', false) && rep && rep !== w) { var start = before.length - m[0].length, out = text.slice(0, start) + rep + ' ' + text.slice(caret); return { text: out, caret: start + rep.length + 1 }; }
+    return null;
+  };
+  AC.cap = function (text, caret) {
+    var before = text.slice(0, caret), m = before.match(/(^|[.!?]\s+|\n)([a-z])([a-z']*)\s$/); if (!m || !MX.get('acap', false)) return null; if (!/^[a-z']*$/.test(m[3])) return null;
+    var start = before.length - (m[2] + m[3]).length - 1, out = text.slice(0, start) + m[2].toUpperCase() + m[3] + ' ' + text.slice(caret); return { text: out, caret: caret };
+  };
+  document.addEventListener('input', function (e) {
+    if (MX._guard || !e.target || e.target.id !== 'message') return; if (e.data !== ' ' && e.inputType !== 'insertText') return;
+    var ta = e.target, c = ta.selectionStart; if (c == null) return; var r = AC.apply(ta.value, c) || AC.cap(ta.value, c); if (r) MX.setText(r.text, r.caret);
+  }, true);
+  function sw(key, ar, en) { var cb = h('input', { type: 'checkbox', checked: !!MX.get(key, false), onchange: function () { MX.set(key, cb.checked); MX.toast(cb.checked ? T('اتفعّل', 'Enabled') : T('اتقفل', 'Disabled')); } }); return h('label', { class: 'mx-row' }, cb, T(ar, en)); }
+  MX.addTool({ id: 'autocorrect', group: 'chat', icon: '✍️', ar: 'تصحيح وتوسيع تلقائي وانت بتكتب', en: 'Auto-correct and expand while typing', run: function () {
+    var body = h('div', { class: 'mx-card-b' }); MX.modal(T('تصحيح تلقائي', 'Auto-correct'), body);
+    function draw() { body.innerHTML = ''; var cu = MX.get('acd', {}), all = AC.dict();
+      body.appendChild(sw('ac', 'فعّل التصحيح التلقائي (بيشتغل لما تكتب مسافة بعد الكلمة)', 'Enable auto-correct (runs when you type a space after the word)'));
+      body.appendChild(sw('acap', 'حرف كبير أول الجملة (إنجليزي)', 'Capitalize sentence start (English)'));
+      body.appendChild(h('div', { class: 'mx-lbl' }, T('الكلمات (اضغط ✕ لمسح كلماتك المضافة)', 'Words (tap ✕ to remove your own entries)')));
+      body.appendChild(h('div', { class: 'mx-row' }, Object.keys(all).map(function (k) { return h('span', { class: 'mx-b sm', dir: 'auto' }, k + ' → ' + all[k], cu[k] !== undefined ? h('button', { type: 'button', class: 'mx-b sm', 'aria-label': 'remove', onclick: function () { var o = MX.get('acd', {}); delete o[k]; MX.set('acd', o); draw(); } }, '✕') : null); })));
+      var a = h('input', { class: 'mx-in', placeholder: T('الكلمة', 'Word'), style: 'flex:1' }), b = h('input', { class: 'mx-in', placeholder: T('تتحول لـ', 'Becomes'), style: 'flex:1' });
+      body.appendChild(h('div', { class: 'mx-row' }, a, b, MX.btn(T('أضف', 'Add'), function () { var k = a.value.trim(), v = b.value.trim(); if (!k || !v || /\s/.test(k)) return MX.toast(T('الكلمة لازم تكون من غير مسافات', 'The word must have no spaces')); var o = MX.get('acd', {}); o[k] = v; MX.set('acd', o); draw(); }, 'pri'))); }
+    draw(); } });
+  MX.feature('autocorrect', 'تصحيح وتوسيع تلقائي: كلماتك المختصرة بتتحول وانت بتكتب، وحرف كبير أول الجملة، وقاموسك الخاص', 'Auto-correct and expand while typing: your shortcuts turn into full words, sentence capitalization, your own dictionary (off by default)');
+});
