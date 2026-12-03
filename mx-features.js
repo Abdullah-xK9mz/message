@@ -3684,3 +3684,139 @@ window.__mx && window.__mx.module('audio', function (MX) {
   MX.addTool({ id: 'dictate', group: 'chat', icon: '🎙', ar: 'إملاء صوتي للرسالة', en: 'Voice dictation for the message', run: dictUi });
   MX.feature('dictate', 'إملاء صوتي بالعربي يكتب كلامك في الرسالة (على المتصفحات الداعمة زي كروم)', 'Arabic voice dictation that types into your message (on supporting browsers like Chrome)');
 });
+/* daily challenge, app streak, two truths one lie, nickname styler, friendship %, horoscope */
+window.__mx && window.__mx.module('fun2', function (MX) {
+  var h = MX.h, T = MX.T;
+  var F = MX.fun2 = {};
+  function daySeed() { var d = new Date(); return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate(); }
+  function hashStr(s) { var x = 0; for (var i = 0; i < s.length; i++) x = (x * 31 + s.charCodeAt(i)) >>> 0; return x; }
+
+  /* ---------- daily challenge ---------- */
+  var challenges = [
+    'ابعت رسالة حلوة لصاحبك من غير مناسبة 💌', 'متستخدمش إيموجي لمدة ساعة 😶', 'اشرب ٣ كوباية مية قبل العصر 💧',
+    'ذاكر ٢٥ دقيقة من غير موبايل 📚', 'قول لحد في البيت "بحبك" ❤️', 'مترسلش رسالة صوتية النهارده، اكتب بس ⌨️',
+    'نضف ٥ صور من معرض موبايلك 🖼', 'اعمل ٢٠ عدة ضغط على دفعات 💪', 'اقرا ٥ صفحات من كتاب 📖',
+    'رد على كل الرسايل اللي مردتش عليها ✅', 'جرّب ميزة جديدة في التطبيق ده ✨', 'نام بدري ٣٠ دقيقة عن العادة 😴',
+    'اكتب ٣ حاجات ممتن ليهم النهارده 🙏', 'ساعد حد في حاجة صغيرة 🤝', 'متتفتحش السوشيال لمدة ساعتين 📵',
+    'اتعلم كلمة إنجليزي جديدة واستخدمها 🇬🇧', 'اعمل سريرك أول ما تصحى 🛏', 'امشي ١٠ دقايق بره 🚶',
+    'كلم صاحب قديم مطولتش معاه 👋', 'كل فاكهة النهارده 🍎', 'وفّر أي مبلغ ولو صغير 🐷',
+    'اسمع أغنية قديمة كنت بتحبها 🎵', 'اكتب هدفك للأسبوع ده 🎯', 'ضحك نفسك: شوف حاجة مضحكة ٥ دقايق 😂',
+    'رتب مكتبك أو أوضتك ١٠ دقايق 🧹', 'جرب أكل جديد النهارده 🍽', 'صلي كل الفروض في وقتها 🕌',
+    'اعتذر لحد زعلته من فترة 🕊', 'اقفل الموبايل ساعة قبل النوم 🌙', 'قول "شكرا" ل٣ ناس النهارده 🌟'
+  ];
+  F.challenge = function (seed) { return challenges[(seed || daySeed()) % challenges.length]; };
+  function chUi() {
+    var c = F.challenge();
+    MX.modal(T('تحدي النهارده ⚡', "Today's challenge ⚡"), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-b', style: 'padding:18px;font-size:18px;text-align:center;white-space:pre-wrap' }, c),
+      h('div', { class: 'mx-lbl', style: 'text-align:center' }, T('بيترجع يتجدد كل يوم', 'A new one every day')),
+      h('button', { type: 'button', class: 'mx-b', onclick: function () { MX.insert('⚡ تحدي النهارده: ' + c + '\nمين معايا؟ 💪'); MX.toast(T('اتنسخ للرسالة', 'Copied to message')); } }, T('ابعته في الشات', 'Send it to chat'))));
+  }
+  MX.addTool({ id: 'challenge', group: 'tools', icon: '⚡', ar: 'تحدي النهارده', en: 'Daily challenge', run: chUi });
+  MX.feature('challenge', 'تحدي يومي صغير بيتجدد كل يوم، تقدر تبعته في الشات وتتحدى صحابك', 'A small daily challenge that renews every day, sendable to chat');
+
+  /* ---------- app streak ---------- */
+  var streak = F.streak = {
+    bump: function () {
+      var s = MX.get('streak', { last: '', n: 0 });
+      var today = new Date().toISOString().slice(0, 10);
+      var yest = new Date(Date.now() - 864e5).toISOString().slice(0, 10);
+      if (s.last === today) return s.n;
+      s.n = (s.last === yest) ? s.n + 1 : 1;
+      s.last = today;
+      MX.set('streak', s);
+      return s.n;
+    },
+    get: function () { return MX.get('streak', { last: '', n: 0 }); }
+  };
+  streak.bump();
+  function streakUi() {
+    var s = streak.get();
+    MX.modal(T('سلسلة استخدامك 🔥', 'Your usage streak 🔥'), h('div', { class: 'mx-col' },
+      h('div', { style: 'text-align:center;font-size:42px' }, '🔥'),
+      h('div', { class: 'mx-lbl', style: 'text-align:center;font-size:22px;font-weight:800' }, s.n + (s.n === 1 ? T(' يوم', ' day') : T(' أيام متتالية', ' days in a row'))),
+      h('div', { class: 'mx-lbl', style: 'text-align:center' }, T('افتح التطبيق كل يوم عشان السلسلة تكمل', 'Open the app daily to keep it going'))));
+  }
+  MX.addTool({ id: 'streak', group: 'more', icon: '🔥', ar: 'سلسلة أيام استخدامك', en: 'Daily usage streak', run: streakUi });
+  MX.feature('streak', 'سلسلة أيام متتالية فتحت فيها التطبيق 🔥', 'Counts consecutive days you opened the app');
+
+  /* ---------- two truths one lie ---------- */
+  function ttlUi() {
+    var ins = [0, 1, 2].map(function (i) { return h('input', { class: 'mx-in', placeholder: T('جملة ', 'Statement ') + (i + 1) }); });
+    var lieIdx = h('input', { class: 'mx-in', type: 'number', min: '1', max: '3', placeholder: T('رقم الكدبة (سر)', 'Lie number (secret)'), style: 'width:130px' });
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center' });
+    MX.modal(T('حقتين وكدبة 🤥', 'Two truths and a lie 🤥'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-lbl' }, T('اكتب ٣ جمل عنك، حدد أنهي الكدبة، والترتيب هيخلط عشان محدش يعرف', 'Write 3 statements, mark the lie secretly, the order gets shuffled')),
+      ins[0], ins[1], ins[2],
+      h('div', { class: 'mx-row' }, lieIdx,
+        h('button', { type: 'button', class: 'mx-b', style: 'flex:1', onclick: function () {
+          var vals = ins.map(function (x) { return x.value.trim(); });
+          if (vals.some(function (v) { return !v; })) return st.textContent = T('اكتب ال٣ جمل الأول', 'Fill all 3 first');
+          var li = parseInt(lieIdx.value, 10);
+          if (!(li >= 1 && li <= 3)) return st.textContent = T('حدد رقم الكدبة من 1 لـ 3', 'Pick the lie number 1-3');
+          var order = [0, 1, 2];
+          for (var i = order.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = order[i]; order[i] = order[j]; order[j] = t; }
+          var txt = '🤥 حقتين وكدبة: خمّنوا أنهي كدبة!\n' + order.map(function (o, i2) { return (i2 + 1) + '⃣ ' + vals[o]; }).join('\n');
+          MX.insert(txt);
+          st.textContent = T('اتنسخت للرسالة (الكدبة كانت رقم ', 'Copied to message (lie was #') + li + ')';
+        } }, T('اخلط وابعت', 'Shuffle & send'))),
+      st));
+  }
+  MX.addTool({ id: 'ttlie', group: 'tools', icon: '🤥', ar: 'حقتين وكدبة', en: 'Two truths and a lie', run: ttlUi });
+  MX.feature('ttlie', 'لعبة حقتين وكدبة: تكتب ٣ جمل، يتخلط ترتيبها، وتتبعت للجروب يخمنوا', 'Two truths and a lie: shuffle 3 statements and send for friends to guess');
+
+  /* ---------- nickname styler ---------- */
+  var decos = [['☬', '☬'], ['★', '★'], ['✧', '✧'], ['♛', '♛'], ['【', '】'], ['꧁', '꧂'], ['•', '•'], ['×', '×'], ['✿', '✿'], ['⚡', '⚡']];
+  F.nick = function (name, i) { var d = decos[i % decos.length]; return d[0] + ' ' + name + ' ' + d[1]; };
+  function nickUi() {
+    var inp = h('input', { class: 'mx-in', placeholder: T('اكتب اسمك', 'Type your name') });
+    var out = h('div', { class: 'mx-col', style: 'gap:4px' });
+    function go() {
+      out.innerHTML = '';
+      var n = inp.value.trim(); if (!n) return;
+      decos.forEach(function (d, i) {
+        out.appendChild(h('button', { type: 'button', class: 'mx-b sm', style: 'text-align:center', onclick: function () { MX.insert(F.nick(n, i)); MX.toast(T('اتنسخ للرسالة', 'Copied to message')); } }, F.nick(n, i)));
+      });
+    }
+    inp.addEventListener('input', go);
+    MX.modal(T('زخرفة الأسماء ✨', 'Nickname styler ✨'), h('div', { class: 'mx-col' }, inp, out));
+  }
+  MX.addTool({ id: 'nickname', group: 'tools', icon: '✨', ar: 'زخرفة اسمك بالرموز', en: 'Nickname decorator', run: nickUi });
+  MX.feature('nickname', 'زخرف اسمك بـ ١٠ ستايلات بالرموز وابعته في الشات', 'Decorate your name with 10 symbol styles and send it');
+
+  /* ---------- friendship % ---------- */
+  F.ship = function (a, b) {
+    var key = [a.trim().toLowerCase(), b.trim().toLowerCase()].sort().join('❤');
+    return 20 + hashStr(key) % 81; // 20..100 deterministic
+  };
+  function shipUi() {
+    var a = h('input', { class: 'mx-in', placeholder: T('اسمك', 'Your name') });
+    var b = h('input', { class: 'mx-in', placeholder: T('اسم صاحبك', "Friend's name") });
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center;font-size:24px;font-weight:800;min-height:32px' });
+    MX.modal(T('نسبة الصداقة 💞', 'Friendship % 💞'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-lbl', style: 'text-align:center' }, T('للضحك بس، مش حسابات حقيقية 😄', 'Just for laughs, not real math 😄')),
+      h('div', { class: 'mx-row' }, a, b), st,
+      h('button', { type: 'button', class: 'mx-b', onclick: function () {
+        if (!a.value.trim() || !b.value.trim()) return st.textContent = T('اكتب الاسمين', 'Type both names');
+        var p = F.ship(a.value, b.value);
+        st.textContent = '💞 ' + p + '% ' + (p > 80 ? T('أصدقاء العمر!', 'Besties!') : p > 50 ? T('صحاب كويسين', 'Good friends') : T('لسه قدامكم', 'Room to grow'));
+      } }, T('احسب', 'Go'))));
+  }
+  MX.addTool({ id: 'ship', group: 'tools', icon: '💞', ar: 'نسبة الصداقة (للضحك)', en: 'Friendship % (for fun)', run: shipUi });
+  MX.feature('ship', 'نسبة صداقة للضحك بين أي اسمين، ثابتة لنفس الاسمين', 'A for-fun friendship percentage between two names, stable per pair');
+
+  /* ---------- daily horoscope ---------- */
+  var signs = [T('الحمل', 'Aries'), T('الثور', 'Taurus'), T('الجوزاء', 'Gemini'), T('السرطان', 'Cancer'), T('الأسد', 'Leo'), T('العذراء', 'Virgo'), T('الميزان', 'Libra'), T('العقرب', 'Scorpio'), T('القوس', 'Sagittarius'), T('الجدي', 'Capricorn'), T('الدلو', 'Aquarius'), T('الحوت', 'Pisces')];
+  var lucks = ['يومك حلو في المذاكرة، ركز وهتنجز 📚', 'خبر كويس جايلك من صاحب قريب 💌', 'يوم مناسب تبدأ حاجة جديدة 🌱', 'خد بالك من فلوسك النهارده 🐷', 'طاقتك عالية، استغلها في رياضة 💪', 'حاجة هتضحكك قوي النهارده 😂', 'يوم هادئ، مرتاح للمذاكرة الخفيفة ☕', 'حد هيطلب مساعدتك، متتأخرش 🤝', 'يومك مع العيلة حلو ❤️', 'فرصة تتعلم حاجة جديدة، متفوتهاش ✨', 'نام بدري، بكرة يوم مهم 😴', 'كلمة حلوة منك هتفرح حد النهارده 🌟'];
+  F.horo = function (signIdx, seed) { return lucks[(hashStr(signs[signIdx]) + (seed || daySeed())) % lucks.length]; };
+  function horoUi() {
+    var st = h('div', { style: 'text-align:center;font-size:16px;min-height:60px;padding:10px' });
+    MX.modal(T('حظك النهارده 🔮', 'Your day today 🔮'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-lbl', style: 'text-align:center' }, T('للتسلية بس 😄', 'For fun only 😄')),
+      h('div', { style: 'display:flex;flex-wrap:wrap;gap:4px;justify-content:center' }, signs.map(function (s, i) {
+        return h('button', { type: 'button', class: 'mx-b sm', onclick: function () { st.textContent = s + ': ' + F.horo(i); } }, s);
+      })), st));
+  }
+  MX.addTool({ id: 'horoscope', group: 'tools', icon: '🔮', ar: 'حظك النهارده (للتسلية)', en: 'Daily horoscope (for fun)', run: horoUi });
+  MX.feature('horoscope', 'حظك النهارده بالأبراج، بيتجدد كل يوم، للتسلية بس', 'Daily horoscope by sign, renews daily, for fun only');
+});
