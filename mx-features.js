@@ -2266,3 +2266,71 @@ window.__mx && window.__mx.module('templates', function (MX) {
     MX.modal(T('سرعة الكتابة', 'Typing test'), h('div', { class: 'mx-card-b' }, box, inp, res)); } });
   MX.feature('typetest', 'اختبار سرعة الكتابة بكلمات في الدقيقة والدقة', 'Typing speed test with words per minute and accuracy');
 });
+window.__mx && window.__mx.module('life', function (MX) {
+  var h = MX.h, T = MX.T, LF = (MX.life = {});
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function day(d) { d = d || new Date(); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
+  function tool(id, icon, ar, en, run, group) { MX.addTool({ id: id, group: group || 'prod', icon: icon, ar: ar, en: en, run: run }); }
+  function ins(t) { return h('div', { class: 'mx-row' }, MX.btn(T('حطها في الرسالة', 'Insert in message'), function () { MX.insert(t()); MX.toast(T('اتضافت', 'Inserted')); }, 'pri')); }
+
+  /* ---- expenses ---- */
+  var CAT = [['food', T('أكل', 'Food')], ['transport', T('مواصلات', 'Transport')], ['bills', T('فواتير', 'Bills')], ['fun', T('ترفيه', 'Fun')], ['shop', T('تسوق', 'Shopping')], ['health', T('صحة', 'Health')], ['other', T('أخرى', 'Other')]];
+  LF.exp = function () { return MX.get('exp', []); };
+  LF.addExp = function (amt, cat, note) { amt = parseFloat(amt); if (!(amt > 0)) throw new Error('amount'); var l = LF.exp(); l.unshift({ id: uid(), amt: amt, cat: cat, note: (note || '').slice(0, 80), ts: Date.now() }); MX.set('exp', l.slice(0, 500)); };
+  LF.expTotals = function (list, monthKey) { var t = { all: 0, by: {} }; list.forEach(function (e) { if (monthKey && day(new Date(e.ts)).slice(0, 7) !== monthKey) return; t.all += e.amt; t.by[e.cat] = (t.by[e.cat] || 0) + e.amt; }); t.all = Math.round(t.all * 100) / 100; return t; };
+  LF.expCsv = function (list) { return 'date,category,amount,note\n' + list.map(function (e) { return [day(new Date(e.ts)), e.cat, e.amt, '"' + (e.note || '').replace(/"/g, '""') + '"'].join(','); }).join('\n'); };
+  tool('expenses', '💸', 'مصاريفي: سجّل وشوف الإجمالي بالفئات', 'Expense tracker with category totals', function () {
+    var body = h('div', { class: 'mx-card-b' }); MX.modal(T('مصاريفي', 'Expenses'), body, { wide: true });
+    function draw() { body.innerHTML = ''; var l = LF.exp(), mk = day().slice(0, 7), tot = LF.expTotals(l, mk);
+      var a = h('input', { class: 'mx-in', type: 'number', placeholder: T('المبلغ', 'Amount'), style: 'width:110px' }), c = h('select', { class: 'mx-in' }, CAT.map(function (x) { return h('option', { value: x[0] }, x[1]); })), n = h('input', { class: 'mx-in', placeholder: T('ملاحظة', 'Note'), style: 'flex:1;min-width:100px' });
+      body.appendChild(h('div', { class: 'mx-row' }, a, c, n, MX.btn(T('أضف', 'Add'), function () { try { LF.addExp(a.value, c.value, n.value); draw(); } catch (e) { MX.toast(T('اكتب مبلغ صحيح', 'Enter a valid amount')); } }, 'pri')));
+      body.appendChild(h('div', { class: 'mx-quote' }, T('إجمالي الشهر: ', 'This month: ') + tot.all + '  |  ' + CAT.filter(function (x) { return tot.by[x[0]]; }).map(function (x) { return x[1] + ' ' + Math.round(tot.by[x[0]] * 100) / 100; }).join('، ')));
+      body.appendChild(h('div', { class: 'mx-col' }, l.slice(0, 15).map(function (e) { return h('div', { class: 'mx-row' }, h('span', { style: 'flex:1' }, day(new Date(e.ts)) + '  ' + e.amt + '  ' + (CAT.filter(function (x) { return x[0] === e.cat; })[0] || [0, e.cat])[1] + (e.note ? '  ' + e.note : '')), h('button', { type: 'button', class: 'mx-b sm', 'aria-label': 'delete', onclick: function () { MX.set('exp', LF.exp().filter(function (x) { return x.id !== e.id; })); draw(); } }, '✕')); })));
+      body.appendChild(h('div', { class: 'mx-row' }, MX.btn(T('تنزيل CSV', 'Download CSV'), function () { MX.download(new Blob([LF.expCsv(LF.exp())], { type: 'text/csv;charset=utf-8' }), 'expenses.csv'); }), MX.btn(T('ملخص للرسالة', 'Summary to message'), function () { MX.insert(T('مصاريف الشهر: ', 'This month: ') + tot.all); })));
+    }
+    draw(); });
+  MX.feature('expenses', 'مصاريفي: تسجيل بالفئات وإجمالي الشهر وتنزيل CSV', 'Expense tracker: categories, monthly total, CSV download');
+
+  /* ---- habits ---- */
+  LF.habits = function () { return MX.get('hab', []); };
+  LF.streak = function (days, today) { var d = new Date(today || new Date()), n = 0; if (!days[day(d)]) d.setDate(d.getDate() - 1); while (days[day(d)]) { n++; d.setDate(d.getDate() - 1); } return n; };
+  tool('habits', '🔥', 'متابعة العادات اليومية والسلسلة', 'Daily habit tracker with streaks', function () {
+    var body = h('div', { class: 'mx-card-b' }); MX.modal(T('عاداتي', 'Habits'), body);
+    function draw() { body.innerHTML = ''; var l = LF.habits(), td = day();
+      body.appendChild(h('div', { class: 'mx-col' }, l.map(function (x) { var done = !!x.days[td]; return h('div', { class: 'mx-row' }, MX.btn((done ? '✅ ' : '⬜ ') + x.name, function () { var a = LF.habits(); a.forEach(function (y) { if (y.id === x.id) { if (y.days[td]) delete y.days[td]; else y.days[td] = 1; } }); MX.set('hab', a); draw(); }, done ? 'pri' : ''), h('span', null, '🔥 ' + LF.streak(x.days)), h('button', { type: 'button', class: 'mx-b sm', 'aria-label': 'delete', onclick: function () { MX.set('hab', LF.habits().filter(function (y) { return y.id !== x.id; })); draw(); } }, '✕')); })));
+      if (!l.length) body.appendChild(h('div', { class: 'mx-lbl' }, T('مفيش عادات. أضف أول عادة', 'No habits yet. Add one')));
+      var i = h('input', { class: 'mx-in', placeholder: T('عادة جديدة (مثلا: مياه)', 'New habit'), style: 'flex:1' }); body.appendChild(h('div', { class: 'mx-row' }, i, MX.btn(T('أضف', 'Add'), function () { if (!i.value.trim()) return; var a = LF.habits(); a.push({ id: uid(), name: i.value.trim().slice(0, 40), days: {} }); MX.set('hab', a); draw(); }, 'pri'))); }
+    draw(); });
+  MX.feature('habits', 'متابعة العادات اليومية مع سلسلة الأيام المتتالية', 'Daily habit tracker with consecutive-day streaks');
+
+  /* ---- multiple lists ---- */
+  LF.lists = function () { return MX.get('lists', { [T('مشتريات', 'Shopping')]: [] }); };
+  LF.listText = function (name, items) { return name + '\n' + items.map(function (x) { return (x.d ? '✅ ' : '☐ ') + x.t; }).join('\n'); };
+  tool('lists', '🛒', 'قوايم متعددة (مشتريات، سفر...) وإرسالها كنص', 'Multiple lists (shopping, travel...) shareable as text', function () {
+    var cur = null, body = h('div', { class: 'mx-card-b' }); MX.modal(T('قوايمي', 'My lists'), body);
+    function draw() { body.innerHTML = ''; var L = LF.lists(), names = Object.keys(L); if (!cur || !L[cur]) cur = names[0]; if (!cur) { cur = T('قايمة', 'List'); L[cur] = []; MX.set('lists', L); }
+      body.appendChild(h('div', { class: 'mx-row' }, Object.keys(L).map(function (k) { return MX.btn(k, function () { cur = k; draw(); }, k === cur ? 'pri' : ''); })));
+      body.appendChild(h('div', { class: 'mx-col' }, L[cur].map(function (x, i) { return h('div', { class: 'mx-row' }, MX.btn((x.d ? '✅ ' : '☐ ') + x.t, function () { var M2 = LF.lists(); M2[cur][i].d = !M2[cur][i].d; MX.set('lists', M2); draw(); }), h('button', { type: 'button', class: 'mx-b sm', 'aria-label': 'delete', onclick: function () { var M2 = LF.lists(); M2[cur].splice(i, 1); MX.set('lists', M2); draw(); } }, '✕')); })));
+      var it = h('input', { class: 'mx-in', placeholder: T('عنصر جديد', 'New item'), style: 'flex:1' }); body.appendChild(h('div', { class: 'mx-row' }, it, MX.btn(T('أضف', 'Add'), function () { if (!it.value.trim()) return; var M2 = LF.lists(); M2[cur].push({ t: it.value.trim().slice(0, 80), d: false }); MX.set('lists', M2); draw(); }, 'pri')));
+      var nl = h('input', { class: 'mx-in', placeholder: T('اسم قايمة جديدة', 'New list name'), style: 'flex:1' }); body.appendChild(h('div', { class: 'mx-row' }, nl, MX.btn(T('قايمة جديدة', 'New list'), function () { var k = nl.value.trim(); if (!k) return; var M2 = LF.lists(); if (!M2[k]) M2[k] = []; MX.set('lists', M2); cur = k; draw(); }), MX.btn(T('امسح القايمة', 'Delete list'), function () { var M2 = LF.lists(); delete M2[cur]; MX.set('lists', M2); cur = null; draw(); })));
+      body.appendChild(ins(function () { return LF.listText(cur, LF.lists()[cur]); })); }
+    draw(); });
+  MX.feature('lists', 'قوايم متعددة (مشتريات، سفر...) بتعليم المنجز وإرسالها كنص للرسالة', 'Multiple lists (shopping, travel...) with checkmarks, insert as text into a message');
+
+  /* ---- counters ---- */
+  tool('counters', '🔢', 'عدّادات: اضغط + و- لأي حاجة', 'Tally counters: tap + and - for anything', function () {
+    var body = h('div', { class: 'mx-card-b' }); MX.modal(T('العدّادات', 'Counters'), body);
+    function draw() { body.innerHTML = ''; var l = MX.get('ctr', []);
+      body.appendChild(h('div', { class: 'mx-col' }, l.map(function (c) { function bump(d) { var a = MX.get('ctr', []); a.forEach(function (x) { if (x.id === c.id) x.n = Math.max(0, x.n + d); }); MX.set('ctr', a); draw(); } return h('div', { class: 'mx-row' }, h('b', { style: 'flex:1' }, c.name + ': ' + c.n), MX.btn('−', function () { bump(-1); }), MX.btn('+', function () { bump(1); }, 'pri'), MX.btn('0', function () { var a = MX.get('ctr', []); a.forEach(function (x) { if (x.id === c.id) x.n = 0; }); MX.set('ctr', a); draw(); }), h('button', { type: 'button', class: 'mx-b sm', 'aria-label': 'delete', onclick: function () { MX.set('ctr', MX.get('ctr', []).filter(function (x) { return x.id !== c.id; })); draw(); } }, '✕')); })));
+      var i = h('input', { class: 'mx-in', placeholder: T('اسم العدّاد', 'Counter name'), style: 'flex:1' }); body.appendChild(h('div', { class: 'mx-row' }, i, MX.btn(T('أضف', 'Add'), function () { if (!i.value.trim()) return; var a = MX.get('ctr', []); a.push({ id: uid(), name: i.value.trim().slice(0, 30), n: 0 }); MX.set('ctr', a); draw(); }, 'pri'))); }
+    draw(); });
+  MX.feature('counters', 'عدّادات متعددة بأزرار + و − وتصفير', 'Multiple tally counters with + / − and reset');
+
+  /* ---- text poll ---- */
+  var NUMS = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣'];
+  LF.pollText = function (q, opts) { opts = opts.map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 6); if (!q.trim() || opts.length < 2) throw new Error('need 2'); return '📊 ' + q.trim() + '\n' + opts.map(function (o, i) { return NUMS[i] + ' ' + o; }).join('\n') + '\n' + T('رد برقم اختيارك 👆', 'Reply with your choice number 👆'); };
+  tool('textpoll', '📊', 'استطلاع نصي بإيموجي لأي محادثة', 'Text poll with emoji numbers for any chat', function () {
+    var q = h('input', { class: 'mx-in', placeholder: T('السؤال', 'Question'), style: 'width:100%' }), o = h('textarea', { class: 'mx-in', rows: 4, placeholder: T('الاختيارات، سطر لكل اختيار (2 لـ 6)', 'Options, one per line (2 to 6)'), style: 'width:100%' });
+    MX.modal(T('استطلاع نصي', 'Text poll'), h('div', { class: 'mx-card-b' }, q, o, h('div', { class: 'mx-row' }, MX.btn(T('حطه في الرسالة', 'Insert in message'), function () { try { MX.insert(LF.pollText(q.value, o.value.split('\n'))); } catch (e) { MX.toast(T('اكتب سؤال واختيارين على الأقل', 'Enter a question and at least 2 options')); } }, 'pri')))); }, 'chat');
+  MX.feature('textpoll', 'استطلاع نصي بإيموجي أرقام يشتغل في أي محادثة', 'Text poll with emoji numbers that works in any chat');
+});
