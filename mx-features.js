@@ -1812,10 +1812,13 @@ window.__mx && window.__mx.module('calc', function (MX) {
     MX.addTool({ id: o.id, group: o.group || 'tools', icon: o.icon, ar: o.ar, en: o.en, run: open });
     MX.feature(o.id, o.ar, o.en);
   }
+  MX.mini = mini; MX.rd = null;
   var F = function (ar, en, type, def, extra) { var r = { label: T(ar, en), type: type, def: def }; for (var k in (extra || {})) r[k] = extra[k]; return r; };
   function rd(v) { return Math.round(v * 1e6) / 1e6; }
+  MX.rd = rd;
   function n(x) { var v = parseFloat(x); if (isNaN(v)) throw new Error(T('ادخل رقم', 'Enter a number')); return v; }
 
+  MX.F = F; MX.num = n;
   mini({ id: 'b64', icon: '🔐', title: T('Base64 وروابط', 'Base64 and URL encode'), ar: 'تشفير وفك Base64 والروابط', en: 'Base64 and URL encode/decode',
     fields: [F('النص', 'Text', 'area', 'مرحبا'), F('العملية', 'Operation', 'select', 'b64e', { opts: [['b64e', T('Base64 تشفير', 'Base64 encode')], ['b64d', T('Base64 فك', 'Base64 decode')], ['ue', T('رابط تشفير', 'URL encode')], ['ud', T('رابط فك', 'URL decode')]] })],
     fn: function (t, op) { if (op === 'b64e') return btoa(unescape(encodeURIComponent(t))); if (op === 'b64d') return decodeURIComponent(escape(atob(t.trim()))); if (op === 'ue') return encodeURIComponent(t); return decodeURIComponent(t); } });
@@ -1948,4 +1951,80 @@ window.__mx && window.__mx.module('calc', function (MX) {
   mini({ id: 'dedupe', icon: '🧹', title: T('ترتيب وحذف المكرر', 'Sort and dedupe lines'), ar: 'ترتيب السطور وحذف المكرر', en: 'Sort lines and remove duplicates', rows: 6,
     fields: [F('السطور', 'Lines', 'area', 'b\na\nb\nc'), F('العملية', 'Mode', 'select', 'su', { opts: [['su', T('ترتيب + حذف مكرر', 'Sort + dedupe')], ['d', T('حذف مكرر فقط', 'Dedupe only')], ['s', T('ترتيب فقط', 'Sort only')], ['r', T('عكس الترتيب', 'Reverse')]] })],
     fn: function (t, m) { var l = t.split('\n').filter(function (x) { return x.trim() !== ''; }); if (m === 'su' || m === 'd') l = l.filter(function (x, i) { return l.indexOf(x) === i; }); if (m === 'su' || m === 's') l.sort(function (a, b) { return a.localeCompare(b); }); if (m === 'r') l.reverse(); return l.join('\n'); } });
+});
+window.__mx && window.__mx.module('calc2', function (MX) {
+  var T = MX.T, mini = MX.mini, F = MX.F, n = MX.num, rd = MX.rd;
+  var ON = ['', 'واحد', 'اثنان', 'ثلاثة', 'أربعة', 'خمسة', 'ستة', 'سبعة', 'ثمانية', 'تسعة', 'عشرة', 'أحد عشر', 'اثنا عشر', 'ثلاثة عشر', 'أربعة عشر', 'خمسة عشر', 'ستة عشر', 'سبعة عشر', 'ثمانية عشر', 'تسعة عشر'], TN = ['', '', 'عشرون', 'ثلاثون', 'أربعون', 'خمسون', 'ستون', 'سبعون', 'ثمانون', 'تسعون'], HN = ['', 'مائة', 'مئتان', 'ثلاثمائة', 'أربعمائة', 'خمسمائة', 'ستمائة', 'سبعمائة', 'ثمانمائة', 'تسعمائة'];
+  function b1000(x) { var h = Math.floor(x / 100), r = x % 100, p = []; if (h) p.push(HN[h]); if (r) { if (r < 20) p.push(ON[r]); else { var u = r % 10, t = Math.floor(r / 10); p.push(u ? ON[u] + ' و' + TN[t] : TN[t]); } } return p.join(' و'); }
+  function scale(x, s, d, pl) { return x === 1 ? s : x === 2 ? d : x <= 10 ? b1000(x) + ' ' + pl : b1000(x) + ' ' + s; }
+  function arWords(x) { if (x === 0) return 'صفر'; var p = [], m = Math.floor(x / 1e6), k = Math.floor(x % 1e6 / 1000), r = x % 1000; if (m) p.push(scale(m, 'مليون', 'مليونان', 'ملايين')); if (k) p.push(scale(k, 'ألف', 'ألفان', 'آلاف')); if (r) p.push(b1000(r)); return p.join(' و'); }
+  var EO = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'], ET = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+  function e1000(x) { var p = []; if (x >= 100) { p.push(EO[Math.floor(x / 100)] + ' hundred'); x %= 100; } if (x) p.push(x < 20 ? EO[x] : ET[Math.floor(x / 10)] + (x % 10 ? '-' + EO[x % 10] : '')); return p.join(' '); }
+  function enWords(x) { if (x === 0) return 'zero'; var p = [], b = Math.floor(x / 1e9), m = Math.floor(x % 1e9 / 1e6), k = Math.floor(x % 1e6 / 1000), r = x % 1000; if (b) p.push(e1000(b) + ' billion'); if (m) p.push(e1000(m) + ' million'); if (k) p.push(e1000(k) + ' thousand'); if (r) p.push(e1000(r)); return p.join(' '); }
+  MX.arWords = arWords; MX.enWords = enWords;
+  mini({ id: 'num2w', icon: '🔤', title: T('رقم بالحروف', 'Number to words'), ar: 'تحويل الرقم لكلام بالعربي والإنجليزي', en: 'Number to words in Arabic and English',
+    fields: [F('الرقم', 'Number', 'number', 12345)], fn: function (v) { var x = Math.floor(n(v)); if (x < 0 || x > 999999999) throw new Error('0 - 999,999,999'); return arWords(x) + '\n' + enWords(x); } });
+  mini({ id: 'zakat', icon: '🕌', title: T('حاسبة الزكاة', 'Zakat calculator'), ar: 'حاسبة زكاة المال 2.5%', en: 'Zakat calculator (2.5%)',
+    fields: [F('إجمالي المال', 'Total savings', 'number', 100000), F('قيمة النصاب', 'Nisab value', 'number', 300000)],
+    fn: function (a, ns) { a = n(a); ns = n(ns); return a >= ns ? T('الزكاة الواجبة: ' + rd(a * 0.025), 'Zakat due: ' + rd(a * 0.025)) : T('المال أقل من النصاب، مفيش زكاة', 'Below nisab, no zakat due'); } });
+  mini({ id: 'vat', icon: '🧾', title: T('حاسبة الضريبة', 'VAT calculator'), ar: 'حاسبة ضريبة القيمة المضافة', en: 'VAT calculator',
+    fields: [F('المبلغ', 'Amount', 'number', 1000), F('نسبة الضريبة %', 'VAT %', 'number', 14), F('المبلغ', 'Amount is', 'select', 'ex', { opts: [['ex', T('قبل الضريبة', 'Before VAT')], ['in', T('شامل الضريبة', 'Including VAT')]] })],
+    fn: function (a, v, m) { a = n(a); v = n(v) / 100; var base = m === 'ex' ? a : a / (1 + v), t = base * v; return T('الأصل: ' + rd(base) + '\nالضريبة: ' + rd(t) + '\nالإجمالي: ' + rd(base + t), 'Base: ' + rd(base) + '\nVAT: ' + rd(t) + '\nTotal: ' + rd(base + t)); } });
+  mini({ id: 'compound', icon: '📈', title: T('فايدة مركبة', 'Compound interest'), ar: 'حاسبة الفايدة المركبة والادخار', en: 'Compound interest calculator',
+    fields: [F('المبلغ', 'Principal', 'number', 10000), F('الفايدة السنوية %', 'Yearly rate %', 'number', 12), F('السنين', 'Years', 'number', 5)],
+    fn: function (p, r, y) { p = n(p); r = n(r) / 100; y = n(y); var t = p * Math.pow(1 + r, y); return T('الإجمالي: ' + t.toFixed(2) + '\nالربح: ' + (t - p).toFixed(2), 'Total: ' + t.toFixed(2) + '\nProfit: ' + (t - p).toFixed(2)); } });
+  mini({ id: 'tashkeel', icon: 'ـَ', title: T('حذف التشكيل', 'Remove diacritics'), ar: 'حذف التشكيل والتطويل من النص العربي', en: 'Remove Arabic diacritics and tatweel',
+    fields: [F('النص', 'Text', 'area', 'السَّلامُ عَلَيْكُم')], fn: function (t) { return t.replace(/[\u064B-\u065F\u0670\u0640]/g, ''); } });
+  var EN = "qwertyuiop[]asdfghjkl;'zxcvbnm,./", AR = 'ضصثقفغعهخحجدشسيبلاتنمكطئءؤرىةوزظ', M1 = {}, M2 = {}; for (var i = 0; i < EN.length; i++) { M1[EN[i]] = AR[i]; M2[AR[i]] = EN[i]; }
+  MX.layoutFix = function (t, to) { var m = to === 'ar' ? M1 : M2; return t.split('').map(function (c) { return m[c.toLowerCase()] || c; }).join(''); };
+  mini({ id: 'layout', icon: '⌨️', title: T('صلّح لغة الكيبورد', 'Fix keyboard layout'), ar: 'تصليح الكلام المكتوب بلغة كيبورد غلط', en: 'Fix text typed in the wrong keyboard layout',
+    fields: [F('النص', 'Text', 'area', 'hguvfd'), F('إلى', 'To', 'select', 'ar', { opts: [['ar', 'العربية'], ['en', 'English']] })], fn: function (t, to) { return MX.layoutFix(t, to); } });
+  mini({ id: 'teams', icon: '👥', title: T('قسّم فرق', 'Team maker'), ar: 'تقسيم الأسماء لفرق عشوائي', en: 'Random team splitter',
+    fields: [F('الأسماء (سطر لكل اسم)', 'Names (one per line)', 'area', 'Ali\nOmar\nSara\nMona\nKhaled'), F('عدد الفرق', 'Teams', 'number', 2)],
+    fn: function (t, k) { var a = t.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); k = Math.max(1, Math.min(a.length, Math.floor(n(k)))); if (!a.length) throw new Error(T('ادخل أسماء', 'Enter names')); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; } var tm = []; for (i = 0; i < k; i++) tm.push([]); a.forEach(function (x, i) { tm[i % k].push(x); }); return tm.map(function (g, i) { return T('فريق ', 'Team ') + (i + 1) + ': ' + g.join('، '); }).join('\n'); } });
+  mini({ id: 'hhmm', icon: '🕐', title: T('جمع أوقات', 'Time adder'), ar: 'جمع مدد زمنية ساعات ودقايق', en: 'Add durations (h:mm)', rows: 3,
+    fields: [F('المدد (سطر لكل مدة h:mm)', 'Durations (h:mm per line)', 'area', '1:30\n2:45\n0:50')],
+    fn: function (t) { var m = 0; t.split('\n').forEach(function (l) { l = l.trim(); if (!l) return; var p = l.split(':'); if (p.length !== 2 || isNaN(p[0]) || isNaN(p[1])) throw new Error(T('صيغة غلط: ', 'Bad format: ') + l); m += (+p[0]) * 60 + (+p[1]); }); return Math.floor(m / 60) + ':' + ('0' + m % 60).slice(-2) + ' (' + m + T(' دقيقة)', ' min)'); } });
+  mini({ id: 'datasize', icon: '💽', title: T('محوّل حجم البيانات', 'Data size converter'), ar: 'تحويل MB وGB وKB', en: 'Data size converter (KB, MB, GB)',
+    fields: [F('القيمة', 'Value', 'number', 1.5), F('الوحدة', 'Unit', 'select', '3', { opts: [['0', 'B'], ['1', 'KB'], ['2', 'MB'], ['3', 'GB'], ['4', 'TB']] })],
+    fn: function (v, u) { var b = n(v) * Math.pow(1024, +u); return ['B', 'KB', 'MB', 'GB', 'TB'].map(function (x, i) { return rd(b / Math.pow(1024, i)) + ' ' + x; }).join('\n'); } });
+  mini({ id: 'html', icon: '🏷️', title: T('HTML escape', 'HTML escape'), ar: 'تحويل رموز HTML وفكها', en: 'HTML escape / unescape',
+    fields: [F('النص', 'Text', 'area', '<b>"a" & b</b>'), F('العملية', 'Mode', 'select', 'e', { opts: [['e', 'Escape'], ['u', 'Unescape']] })],
+    fn: function (t, m) { return m === 'e' ? t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;') : t.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&'); } });
+  mini({ id: 'txtbin', icon: '🧬', title: T('نص لثنائي وHex', 'Text to binary/hex'), ar: 'تحويل النص لثنائي أو Hex والعكس', en: 'Text to binary / hex and back',
+    fields: [F('النص', 'Text', 'area', 'Hi'), F('العملية', 'Mode', 'select', 'tb', { opts: [['tb', T('نص لثنائي', 'Text to binary')], ['bt', T('ثنائي لنص', 'Binary to text')], ['th', T('نص لـ Hex', 'Text to hex')], ['ht', T('Hex لنص', 'Hex to text')]] })],
+    fn: function (t, m) { var enc = new TextEncoder(), dec = new TextDecoder(); if (m === 'tb') return Array.from(enc.encode(t)).map(function (b) { return ('0000000' + b.toString(2)).slice(-8); }).join(' '); if (m === 'th') return Array.from(enc.encode(t)).map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join(' '); var base = m === 'bt' ? 2 : 16, a = t.trim().split(/\s+/).map(function (x) { var v = parseInt(x, base); if (isNaN(v)) throw new Error(T('قيمة غلط', 'Bad value')); return v; }); return dec.decode(new Uint8Array(a)); } });
+  mini({ id: 'pwstr', icon: '🛡️', title: T('قوة كلمة السر', 'Password strength'), ar: 'فحص قوة كلمة السر', en: 'Password strength checker',
+    fields: [F('كلمة السر', 'Password', 'text', 'Abc123!xyz789')],
+    fn: function (p) { var s = 0; if (p.length >= 8) s++; if (p.length >= 12) s++; if (/[a-z]/.test(p) && /[A-Z]/.test(p)) s++; if (/\d/.test(p)) s++; if (/[^\w]/.test(p)) s++; if (/^(.)\1+$/.test(p) || /^(123456|12345678|password|qwerty|abc123|111111)$/i.test(p)) s = Math.min(s, 1); var L = [T('ضعيفة جدًا', 'Very weak'), T('ضعيفة', 'Weak'), T('متوسطة', 'Fair'), T('كويسة', 'Good'), T('قوية', 'Strong'), T('قوية جدًا', 'Very strong')]; return L[s] + ' (' + s + '/5)'; } });
+  mini({ id: 'shuffle', icon: '🔀', title: T('خلط الحروف والكلمات', 'Shuffle text'), ar: 'خلط ترتيب الكلمات أو الحروف', en: 'Shuffle words or letters',
+    fields: [F('النص', 'Text', 'text', 'one two three four'), F('الوضع', 'Mode', 'select', 'w', { opts: [['w', T('كلمات', 'Words')], ['c', T('حروف', 'Letters')]] })],
+    fn: function (t, m) { var a = m === 'w' ? t.split(/\s+/) : t.split(''); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; } return a.join(m === 'w' ? ' ' : ''); } });
+  mini({ id: 'findrep', icon: '🔁', title: T('بحث واستبدال', 'Find and replace'), ar: 'بحث واستبدال في النص', en: 'Find and replace in text',
+    fields: [F('النص', 'Text', 'area', 'cat sat on the cat mat'), F('ابحث عن', 'Find', 'text', 'cat'), F('استبدل بـ', 'Replace with', 'text', 'dog')],
+    fn: function (t, a, b) { if (!a) throw new Error(T('اكتب كلمة البحث', 'Enter text to find')); return t.split(a).join(b); } });
+  mini({ id: 'listmk', icon: '📝', title: T('صانع القوائم', 'List maker'), ar: 'تحويل السطور لقائمة نقط أو أرقام', en: 'Turn lines into a bullet or numbered list', rows: 5,
+    fields: [F('السطور', 'Lines', 'area', 'milk\neggs\nbread'), F('الشكل', 'Style', 'select', 'n', { opts: [['n', '1. 2. 3.'], ['b', '• نقط'], ['d', '- شرطة'], ['c', '☐ checklist']] })],
+    fn: function (t, m) { var i = 0; return t.split('\n').filter(function (x) { return x.trim(); }).map(function (x) { i++; return (m === 'n' ? i + '. ' : m === 'b' ? '• ' : m === 'd' ? '- ' : '☐ ') + x.trim(); }).join('\n'); } });
+  mini({ id: 'aspect', icon: '🖼️', title: T('نسبة العرض للارتفاع', 'Aspect ratio'), ar: 'حاسبة أبعاد الصورة والنسبة', en: 'Aspect ratio and resize calculator',
+    fields: [F('العرض', 'Width', 'number', 1920), F('الارتفاع', 'Height', 'number', 1080), F('عرض جديد', 'New width', 'number', 1280)],
+    fn: function (w, h, nw) { w = n(w); h = n(h); nw = n(nw); var g = (function f(a, b) { return b ? f(b, a % b) : a; })(w, h); return w / g + ':' + h / g + '\n' + T('الارتفاع الجديد: ', 'New height: ') + Math.round(nw * h / w); } });
+  var CK = { flour: 125, sugar: 200, butter: 227, rice: 185, milk: 240, honey: 340, oats: 90, water: 237 };
+  mini({ id: 'cook', icon: '🍳', title: T('محوّل مقادير الطبخ', 'Cooking converter'), ar: 'تحويل كوب وملعقة لجرامات', en: 'Cooking cups/spoons to grams',
+    fields: [F('الكمية', 'Amount', 'number', 2), F('الوحدة', 'Unit', 'select', 'cup', { opts: [['cup', T('كوب', 'Cup')], ['tbsp', T('معلقة كبيرة', 'Tablespoon')], ['tsp', T('معلقة صغيرة', 'Teaspoon')]] }), F('المكوّن', 'Ingredient', 'select', 'flour', { opts: [['flour', T('دقيق', 'Flour')], ['sugar', T('سكر', 'Sugar')], ['butter', T('زبدة', 'Butter')], ['rice', T('أرز', 'Rice')], ['milk', T('لبن', 'Milk')], ['honey', T('عسل', 'Honey')], ['oats', T('شوفان', 'Oats')], ['water', T('مياه', 'Water')]] })],
+    fn: function (a, u, i) { var c = n(a) * (u === 'cup' ? 1 : u === 'tbsp' ? 1 / 16 : 1 / 48); return Math.round(c * CK[i]) + T(' جرام تقريبًا', ' g approx.'); } });
+  var Z0 = '\u200b', Z1 = '\u200c';
+  MX.zwEnc = function (cover, secret) { var bits = Array.from(new TextEncoder().encode(secret)).map(function (b) { return ('0000000' + b.toString(2)).slice(-8); }).join(''); return cover + bits.replace(/0/g, Z0).replace(/1/g, Z1); };
+  MX.zwDec = function (t) { var b = (t.match(/[\u200b\u200c]/g) || []).join('').replace(/\u200b/g, '0').replace(/\u200c/g, '1'); if (!b) return ''; var a = []; for (var i = 0; i + 8 <= b.length; i += 8) a.push(parseInt(b.slice(i, i + 8), 2)); return new TextDecoder().decode(new Uint8Array(a)); };
+  mini({ id: 'secret', icon: '🕵️', title: T('رسالة مخفية', 'Hidden message'), ar: 'إخفاء رسالة سرية داخل نص عادي', en: 'Hide a secret message inside normal text',
+    fields: [F('النص الظاهر', 'Cover text', 'text', 'مرحبا'), F('السر', 'Secret', 'text', 'سر 123'), F('فك: الصق النص هنا', 'Decode: paste text', 'area', '')],
+    fn: function (c, s, d) { return d && d.trim() ? T('السر: ', 'Secret: ') + (MX.zwDec(d) || T('مفيش سر', 'none found')) : MX.zwEnc(c, s); } });
+  mini({ id: 'acro', icon: '🔠', title: T('اختصار الحروف', 'Acronym maker'), ar: 'عمل اختصار من أول حرف في الكلمات', en: 'Make an acronym from words',
+    fields: [F('العبارة', 'Phrase', 'text', 'as soon as possible')], fn: function (t) { return t.trim().split(/\s+/).map(function (w) { return w[0] ? w[0].toUpperCase() : ''; }).join(''); } });
+  mini({ id: 'palin', icon: '🪞', title: T('فحص المتناظرات', 'Palindrome check'), ar: 'فحص الكلمة المتناظرة وعكس النص', en: 'Palindrome check and reverse',
+    fields: [F('النص', 'Text', 'text', 'A man a plan a canal Panama')], fn: function (t) { var c = t.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''); return (c && c === c.split('').reverse().join('') ? T('متناظر ✓', 'Palindrome ✓') : T('مش متناظر', 'Not a palindrome')) + '\n' + t.split('').reverse().join(''); } });
+  mini({ id: 'repeat', icon: '🔂', title: T('تكرار النص', 'Repeat text'), ar: 'تكرار نص عدد مرات', en: 'Repeat text N times',
+    fields: [F('النص', 'Text', 'text', 'ha'), F('المرات', 'Times', 'number', 5), F('الفاصل', 'Separator', 'text', ' ')], fn: function (t, k, s) { k = Math.min(500, Math.max(1, Math.floor(n(k)))); return Array(k).fill(t).join(s); } });
+  mini({ id: 'ascii', icon: '🔡', title: T('أكواد الحروف', 'Character codes'), ar: 'كود Unicode لكل حرف', en: 'Unicode code point of each character',
+    fields: [F('النص', 'Text', 'text', 'Aع😀')], fn: function (t) { return Array.from(t).map(function (c) { return c + '  U+' + c.codePointAt(0).toString(16).toUpperCase() + '  ' + c.codePointAt(0); }).join('\n'); } });
 });
