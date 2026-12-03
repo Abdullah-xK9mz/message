@@ -770,6 +770,7 @@ window.__mx && window.__mx.module('chat', function (MX) {
   }
   function copyText(t) { try { navigator.clipboard.writeText(t).then(function () { MX.toast(T('اتنسخ', 'Copied')); }); } catch (e) { MX.toast(T('النسخ مش مدعوم', 'Copy not supported')); } }
   function translateUrl(t) { return 'https://translate.google.com/?sl=auto&tl=' + (isAr(t) ? 'en' : 'ar') + '&op=translate&text=' + encodeURIComponent(t.slice(0, 1500)); }
+  MX.msgActions = MX.msgActions || [];
   MX.openMsgSheet = function (li) {
     var i = info(li), t = i.text; var words = t ? t.split(/\s+/).filter(Boolean).length : 0;
     var rows = [];
@@ -783,6 +784,7 @@ window.__mx && window.__mx.module('chat', function (MX) {
       rows.push(MX.btn('🔢 ' + T('استخرج الأرقام', 'Extract numbers'), function () { var u = t.match(/[+]?\d[\d\s\-]{5,}\d/g); if (!u) return MX.toast(T('مفيش أرقام', 'No numbers')); copyText(u.join('\n')); }));
     }
     rows.push(MX.btn('⭐ ' + T('احفظ في المفضلة', 'Bookmark'), function () { bookmark(i); }));
+    (MX.msgActions || []).forEach(function (a) { rows.push(MX.btn(a.icon + ' ' + a.label(), function () { a.run(i, function () { m.close(); }); })); });
     var m = MX.modal(T('أدوات الرسالة', 'Message tools'), h('div', { class: 'mx-col' },
       h('div', { class: 'mx-quote', dir: 'auto' }, t || i.attach || T('(رسالة بدون نص)', '(no text)')),
       h('div', { class: 'mx-lbl' }, (i.mine ? T('أنا', 'Me') : MX.chatName()) + ' · ' + i.timeTxt + (t ? ' · ' + t.length + ' ' + T('حرف', 'chars') + ' · ' + words + ' ' + T('كلمة', 'words') : '')),
@@ -1518,4 +1520,68 @@ window.__mx && window.__mx.module('more', function (MX) {
   }
   MX.addTool({ id: 'pack', group: 'emoji', icon: '🗂️', ar: 'ملصقات جاهزة بالمصري', en: 'Ready-made sticker pack', run: pack });
   MX.feature('pack', 'حزمة 12 ملصق جاهز بالعامية المصرية بضغطة واحدة', 'Pack of 12 ready-made Egyptian Arabic text stickers, one tap to send');
+});
+window.__mx && window.__mx.module('actions', function (MX) {
+  var h = MX.h, T = MX.T;
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  var A = MX.msgActions;
+  A.push({ icon: '✅', label: function () { return T('أضفها للمهام', 'Add to to-do'); }, run: function (i) { var l = MX.get('todos', []); l.push({ id: uid(), t: (i.text || i.attach || '').slice(0, 160), d: false }); MX.set('todos', l); MX.toast(T('اتضافت للمهام', 'Added to to-do')); } });
+  A.push({ icon: '📝', label: function () { return T('احفظها كملاحظة', 'Save as note'); }, run: function (i) { var l = MX.get('notes', []); l.unshift({ id: uid(), t: MX.chatName() || T('رسالة', 'Message'), b: i.text || i.attach || '', at: Date.now() }); MX.set('notes', l); MX.toast(T('اتحفظت في الملاحظات', 'Saved to notes')); } });
+  A.push({ icon: '⏰', label: function () { return T('فكّرني بيها', 'Remind me about it'); }, run: function (i, close) {
+    function add(mins) { var l = MX.get('rem', []); l.push({ id: uid(), t: (MX.chatName() ? MX.chatName() + ': ' : '') + (i.text || i.attach || '').slice(0, 100), at: Date.now() + mins * 60000 }); MX.set('rem', l); MX.toast(T('اتضاف التذكير', 'Reminder added')); m.close(); close(); }
+    var m = MX.modal(T('فكّرني بعد', 'Remind me in'), h('div', { class: 'mx-card-b' }, h('div', { class: 'mx-row' }, [[10, T('10 دقايق', '10 min')], [60, T('ساعة', '1 hour')], [180, T('3 ساعات', '3 hours')], [1440, T('بكرة', 'Tomorrow')]].map(function (x) { return MX.btn(x[1], function () { add(x[0]); }); }))));
+  } });
+  A.push({ icon: '🖼️', label: function () { return T('كارت اقتباس', 'Quote card'); }, run: function (i, close) { close(); qcard(i.text || ''); } });
+
+  /* ---------- quote card ---------- */
+  var STY = [['#1e1b4b', '#7c3aed', '#fff'], ['#0f172a', '#0ea5e9', '#fff'], ['#431407', '#f97316', '#fff'], ['#052e16', '#22c55e', '#fff'], ['#500724', '#ec4899', '#fff'], ['#f5f0e6', '#d6c7a1', '#2b2b2b']];
+  function draw(cv, text, who, sty) {
+    var W = 1080, x = cv.getContext('2d'); cv.width = W; var pad = 90, fs = 54; x.font = '700 ' + fs + 'px Tahoma, Arial, sans-serif';
+    var rtl = /[\u0600-\u06FF]/.test(text); x.direction = rtl ? 'rtl' : 'ltr';
+    var lines = []; text.split('\n').forEach(function (para) { var cur = ''; para.split(' ').forEach(function (w) { var t = cur ? cur + ' ' + w : w; if (x.measureText(t).width > W - 2 * pad && cur) { lines.push(cur); cur = w; } else cur = t; }); lines.push(cur); });
+    lines = lines.slice(0, 18); var H = Math.max(600, pad * 2 + lines.length * fs * 1.5 + 160); cv.height = H; x = cv.getContext('2d');
+    var g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, sty[0]); g.addColorStop(1, sty[1]); x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.font = '700 ' + fs + 'px Tahoma, Arial, sans-serif'; x.direction = rtl ? 'rtl' : 'ltr'; x.textAlign = rtl ? 'right' : 'left'; x.fillStyle = sty[2]; x.globalAlpha = .35; x.font = '700 200px Georgia, serif'; x.fillText('“', rtl ? W - pad : pad, pad + 150); x.globalAlpha = 1;
+    x.font = '700 ' + fs + 'px Tahoma, Arial, sans-serif'; lines.forEach(function (l, k) { x.fillText(l, rtl ? W - pad : pad, pad + 120 + k * fs * 1.5); });
+    x.font = '400 36px Tahoma, Arial, sans-serif'; x.globalAlpha = .8; x.fillText('— ' + who, rtl ? W - pad : pad, H - 70); x.globalAlpha = 1;
+  }
+  function qcard(prefill) {
+    var c = MX.composer(); var ta = h('textarea', { class: 'mx-in', rows: 4, placeholder: T('اكتب أو الصق الاقتباس', 'Type or paste the quote') }); ta.value = prefill || (c && c.value) || '';
+    var who = h('input', { class: 'mx-in', value: MX.chatName() || '', placeholder: T('الاسم', 'Name') }), si = 0, cv = h('canvas', { style: 'width:100%;height:auto;border-radius:12px' });
+    function paint() { draw(cv, ta.value.trim() || '…', who.value, STY[si]); }
+    ta.oninput = paint; who.oninput = paint;
+    var sw = h('div', { class: 'mx-row' }, STY.map(function (s, k) { return h('button', { type: 'button', 'aria-label': 'style ' + (k + 1), class: 'mx-b sm', style: 'width:36px;height:36px;padding:0;background:linear-gradient(135deg,' + s[0] + ',' + s[1] + ')', onclick: function () { si = k; paint(); } }); }));
+    function blob() { return MX.canvasBlob(cv, 'image/png'); }
+    MX.modal(T('كارت اقتباس', 'Quote card'), h('div', { class: 'mx-card-b' }, ta, who, sw, cv, h('div', { class: 'mx-row' },
+      MX.btn(T('نزّل PNG', 'Download PNG'), function () { blob().then(function (b) { MX.download(b, 'quote.png'); }); }),
+      MX.btn(T('انسخ كصورة', 'Copy image'), function () { blob().then(function (b) { try { navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]).then(function () { MX.toast(T('اتنسخت', 'Copied')); }); } catch (e) { MX.toast(T('النسخ مش مدعوم', 'Copy not supported')); } }); }),
+      MX.btn(T('ابعتها كصورة', 'Send as photo'), function () { blob().then(function (b) { if (MX.sendFile(new File([b], 'quote.png', { type: 'image/png' }), 'media')) MX.toast(T('كمّل في شاشة الصورة', 'Finish in the photo dialog')); }); }, 'pri'))), { wide: true });
+    paint();
+  }
+  MX.qcard = qcard;
+  MX.addTool({ id: 'qcard', group: 'tools', icon: '🖼️', ar: 'كارت اقتباس كصورة', en: 'Quote card image', run: function () { qcard(''); } });
+  MX.feature('qcard', 'كارت اقتباس: حوّل أي نص لصورة بـ 6 ألوان (تنزيل، نسخ، أو إرسال كصورة)', 'Quote card: turn any text into an image in 6 styles (download, copy or send as photo)');
+  MX.feature('msg.todo', 'من أدوات الرسالة: أضفها للمهام', 'From message tools: add to to-do');
+  MX.feature('msg.note', 'من أدوات الرسالة: احفظها كملاحظة', 'From message tools: save as note');
+  MX.feature('msg.remind', 'من أدوات الرسالة: فكّرني بيها بعد 10 دقايق / ساعة / 3 ساعات / بكرة', 'From message tools: remind me later (10 min, 1 h, 3 h, tomorrow)');
+
+  /* ---------- emoji suggestions while typing ---------- */
+  var idx = null;
+  function build() { idx = {}; var KW = MX.emojiKW || {}; Object.keys(KW).forEach(function (e) { KW[e].toLowerCase().split(/\s+/).forEach(function (w) { if (w.length > 1) (idx[w] = idx[w] || []).indexOf(e) < 0 && idx[w].push(e); }); }); }
+  var bar = h('div', { class: 'mx-sug', style: 'display:none' }); document.body.appendChild(bar);
+  MX.css('.mx-sug{position:fixed;z-index:2147483000;display:flex;gap:4px;background:var(--popover,#222);border:1px solid var(--border,#444);border-radius:999px;padding:3px 6px;box-shadow:0 4px 16px #0006}.mx-sug button{background:none;border:0;font-size:22px;cursor:pointer;border-radius:999px;width:38px;height:36px;padding:0}.mx-sug button:hover{background:var(--accent,#333)}');
+  function hideSug() { bar.style.display = 'none'; }
+  function suggest() {
+    if (!MX.get('sug', true)) return hideSug(); var c = MX.composer(); if (!c) return hideSug(); if (!idx) build();
+    var v = c.value, pos = c.selectionStart == null ? v.length : c.selectionStart, m = v.slice(0, pos).match(/([\p{L}\p{N}]{2,})$/u);
+    if (!m) return hideSug(); var w = m[1].toLowerCase(), found = idx[w] ? idx[w].slice() : [];
+    if (w.length >= 3) Object.keys(idx).forEach(function (k) { if (k !== w && k.indexOf(w) === 0) idx[k].forEach(function (e) { if (found.indexOf(e) < 0) found.push(e); }); });
+    found = found.slice(0, 6); if (!found.length) return hideSug();
+    bar.innerHTML = ''; found.forEach(function (e) { bar.append(h('button', { type: 'button', onmousedown: function (ev) { ev.preventDefault(); }, onclick: function () { var cc = MX.composer(), p = cc.selectionStart == null ? cc.value.length : cc.selectionStart; MX.setText(cc.value.slice(0, p) + ' ' + e + cc.value.slice(p), p + e.length + 1); hideSug(); cc.focus(); } }, e)); });
+    var r = c.closest('.chat-composer').getBoundingClientRect(); bar.style.display = 'flex'; bar.style.top = Math.round(r.top - 48) + 'px'; bar.style.left = Math.round(Math.max(8, r.left + 8)) + 'px';
+  }
+  document.addEventListener('input', function (e) { if (e.target && e.target.id === 'message') suggest(); }, true);
+  document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('.mx-sug')) hideSug(); });
+  MX.addTool({ id: 'sug', group: 'emoji', icon: '💡', ar: 'اقتراح إيموجي وانت بتكتب (شغّل/وقّف)', en: 'Emoji suggestions while typing (on/off)', run: function () { var on = !MX.get('sug', true); MX.set('sug', on); if (!on) hideSug(); MX.toast(on ? T('الاقتراحات شغالة', 'Suggestions on') : T('الاقتراحات واقفة', 'Suggestions off')); } });
+  MX.feature('sug', 'اقتراح إيموجي وانت بتكتب الكلمة (بالعربي والإنجليزي) وتضغط عشان تضيفه', 'Emoji suggestions while you type a word (Arabic and English), tap to add');
 });
