@@ -110,7 +110,12 @@
     '.mx-in:focus{border-color:var(--primary,#d4a84b)}',
     '.mx-lbl{font-size:12px;opacity:.7}',
     '.mx-grid{display:grid;gap:6px}',
-    '.mx-sec{font-size:12px;opacity:.65;margin-top:4px}'
+    '.mx-sec{font-size:12px;opacity:.65;margin-top:6px}',
+    '@media (max-width:640px){.mx-ov{align-items:flex-end;padding:0}.mx-card{max-width:none;border-radius:20px 20px 0 0;max-height:88dvh;padding-bottom:env(safe-area-inset-bottom)}.mx-card-b{padding:12px 14px}}',
+    '@media (pointer:coarse){.mx-b{min-height:40px}.mx-b.sm{min-height:34px}.mx-x{min-width:40px;min-height:40px}.mx-in{min-height:42px;font-size:16px}}',
+    '.mx-card-b>*{flex-shrink:0}',
+    '.mx-et{padding:3px;scrollbar-width:none}.mx-et::-webkit-scrollbar{display:none}.mx-et .mx-b{flex:none;white-space:nowrap}',
+    '.mx-b{white-space:nowrap}','.mx-et.mx-wrap{flex-wrap:wrap;overflow:visible}'
   ].join('\n'));
 
   /* ---- feature registry shown in "what's new" ---- */
@@ -188,7 +193,9 @@ window.__mx && window.__mx.module('emoji', function (MX) {
     '.mx-eg{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:2px;max-height:300px;overflow:auto;min-height:120px}',
     '.mx-eb{font-size:26px;background:none;border:0;border-radius:10px;cursor:pointer;padding:4px;line-height:1.2;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}',
     '.mx-eb:hover{background:var(--accent,#333)}',
-    '.mx-composer-emoji{background:none;border:0;cursor:pointer;font-size:22px;padding:4px 6px;border-radius:999px;line-height:1;opacity:.85}',
+    '.mx-composer-emoji{flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;background:none;border:0;cursor:pointer;font-size:20px;padding:0;border-radius:999px;line-height:1;opacity:.85}',
+    '.chat-composer [data-composer-field],.chat-composer textarea{min-width:0}',
+    '@media (max-width:520px){.mx-composer-emoji{width:32px;height:32px;font-size:18px}}',
     '.mx-composer-emoji:hover{background:var(--accent,#333);opacity:1}'
   ].join('\n'));
 
@@ -558,7 +565,7 @@ window.__mx && window.__mx.module('stickers', function (MX) {
   MX.openStudio = function (start) {
     if (studio) studio.close();
     var tabs = [['mix', '🧬 ' + T('دمج إيموجي', 'Emoji mixer'), tabMix], ['design', '🎨 ' + T('صمم إيموجي', 'Design emoji'), tabDesign], ['text', '🔤 ' + T('ملصق كلام', 'Text sticker'), tabText], ['photo', '🖼️ ' + T('من صورة', 'From photo'), tabImage], ['lib', '📚 ' + T('مكتبتي', 'My stickers'), tabLib]];
-    var body = h('div', { class: 'mx-col' }), bar = h('div', { class: 'mx-et' }), content = h('div', null), libEl = null;
+    var body = h('div', { class: 'mx-col' }), bar = h('div', { class: 'mx-et mx-wrap' }), content = h('div', null), libEl = null;
     var actions = h('div', { class: 'mx-row mx-sticky' });
     function show(id) {
       cur = null; content.replaceChildren(); var t = tabs.filter(function (x) { return x[0] === id; })[0]; var el = t[2](); content.append(el); libEl = id === 'lib' ? el : null;
@@ -605,7 +612,7 @@ window.__mx && window.__mx.module('hub', function (MX) {
   var h = MX.h, T = MX.T;
   MX.tools = []; MX.cmdHooks = [];
   MX.addTool = function (t) { MX.tools.push(t); };
-  var GROUPS = { chat: T('المحادثة', 'Chat'), emoji: T('إيموجي وملصقات', 'Emoji & stickers'), tools: T('أدوات', 'Tools'), privacy: T('الخصوصية', 'Privacy'), look: T('المظهر', 'Appearance'), more: T('المزيد', 'More') };
+  var GROUPS = function(){ return { chat: T('المحادثة', 'Chat'), emoji: T('إيموجي وملصقات', 'Emoji & stickers'), tools: T('أدوات', 'Tools'), prod: T('إنتاجية', 'Productivity'), privacy: T('الخصوصية', 'Privacy'), look: T('المظهر', 'Appearance'), more: T('المزيد', 'More') }; };
 
   /* ---- extras hub ---- */
   MX.openHub = function () {
@@ -614,10 +621,10 @@ window.__mx && window.__mx.module('hub', function (MX) {
     var list = h('div', { class: 'mx-col' });
     function render() {
       list.replaceChildren(); var s = q.value.trim().toLowerCase();
-      Object.keys(GROUPS).forEach(function (g) {
+      var GR = GROUPS(); Object.keys(GR).forEach(function (g) {
         var ts = MX.tools.filter(function (t) { return t.group === g && (!s || (t.ar + ' ' + t.en).toLowerCase().indexOf(s) > -1); });
         if (!ts.length) return;
-        list.append(h('div', { class: 'mx-sec' }, GROUPS[g]), h('div', { class: 'mx-hubg' }, ts.map(function (t) { return h('button', { type: 'button', class: 'mx-hubb', onclick: function () { m.close(); setTimeout(t.run, 30); } }, h('span', { class: 'mx-hi' }, t.icon), h('span', null, T(t.ar, t.en))); })));
+        list.append(h('div', { class: 'mx-sec' }, GR[g]), h('div', { class: 'mx-hubg' }, ts.map(function (t) { return h('button', { type: 'button', class: 'mx-hubb', onclick: function () { m.close(); setTimeout(t.run, 30); } }, h('span', { class: 'mx-hi' }, t.icon), h('span', null, T(t.ar, t.en))); })));
       });
     }
     q.addEventListener('input', render); body.append(q, list, h('div', { class: 'mx-lbl' }, T('كل حاجة هنا بتتفتح بالزرار. الاختصارات (زي Ctrl+K) على الكمبيوتر بس، وليها بديل بالضغط.', 'Everything here opens with a button. Keyboard shortcuts (like Ctrl+K) are for computers only and always optional.')));
@@ -680,9 +687,9 @@ window.__mx && window.__mx.module('hub', function (MX) {
 
   MX.css([
     '.mx-dock{position:fixed;left:0;top:46%;z-index:2147483000;width:22px;height:54px;border:1px solid var(--border,#444);border-inline-start:0;border-radius:0 14px 14px 0;background:var(--popover,#222);color:var(--primary,#d4a84b);font-size:13px;cursor:pointer;opacity:.45;transition:.2s;padding:0}',
-    '@media (pointer:coarse){.mx-dock{width:30px;height:64px;opacity:.7}}','.mx-dock:hover,.mx-dock:focus-visible{opacity:1;width:30px}',
-    '.mx-hubg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}',
-    '.mx-hubb{display:flex;align-items:center;gap:8px;background:var(--muted,#2a2926);color:inherit;border:1px solid var(--border,#444);border-radius:14px;padding:10px 12px;cursor:pointer;font-size:13px;font-family:inherit;text-align:start}',
+    '@media (pointer:coarse){.mx-dock{width:20px;height:56px;opacity:.55}}','.mx-dock:hover,.mx-dock:focus-visible{opacity:1;width:30px}',
+    '.mx-hubg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:8px}@media (min-width:640px){.mx-hubg{grid-template-columns:repeat(3,minmax(0,1fr))}}',
+    '.mx-hubb{min-height:54px;line-height:1.3;display:flex;align-items:center;gap:8px;background:var(--muted,#2a2926);color:inherit;border:1px solid var(--border,#444);border-radius:14px;padding:10px 12px;cursor:pointer;font-size:13px;font-family:inherit;text-align:start}',
     '.mx-hubb:hover{border-color:var(--primary,#d4a84b)}.mx-hi{font-size:18px;flex:none}',
     '.mx-pl{display:flex;flex-direction:column;gap:2px;max-height:50dvh;overflow:auto}',
     '.mx-pi{display:flex;align-items:center;gap:10px;background:none;border:0;color:inherit;padding:9px 10px;border-radius:12px;cursor:pointer;font-size:14px;font-family:inherit;text-align:start}',
@@ -853,7 +860,7 @@ window.__mx && window.__mx.module('chat', function (MX) {
         MX.btn(T('نسخ كنص', 'Copy as text'), function () { copyText(txt()); }),
         MX.btn(T('طباعة', 'Print'), function () { var w = window.open('', '_blank'); if (w) { w.document.write(html()); w.document.close(); w.focus(); w.print(); } }))));
   };
-  MX.addTool({ id: 'export', group: 'chat', icon: '📤', ar: 'تصدير المحادثة (TXT / HTML / JSON / طباعة)', en: 'Export chat (TXT / HTML / JSON / print)', run: MX.openExport });
+  MX.addTool({ id: 'export', group: 'chat', icon: '📤', ar: 'تصدير المحادثة', en: 'Export chat', run: MX.openExport });
 
   /* ===== snippets (quick replies) ===== */
   MX.openSnippets = function () {
@@ -866,7 +873,7 @@ window.__mx && window.__mx.module('chat', function (MX) {
     var add = MX.btn(T('إضافة', 'Add'), function () { var key = k.value.trim().replace(/^\//, '').replace(/\s+/g, '_'), val = v.value; if (!key || !val.trim()) return MX.toast(T('اكتب الاسم والنص', 'Enter name and text')); var a = MX.get('snippets', []).filter(function (x) { return x.k !== key; }); a.unshift({ k: key, v: val }); MX.set('snippets', a); k.value = v.value = ''; render(); }, 'pri');
     MX.modal(T('ردود جاهزة', 'Quick replies'), h('div', { class: 'mx-col' }, k, v, add, list)); render();
   };
-  MX.addTool({ id: 'snippets', group: 'chat', icon: '⚡', ar: 'ردود جاهزة (اكتب /اسم)', en: 'Quick replies (type /name)', run: MX.openSnippets });
+  MX.addTool({ id: 'snippets', group: 'chat', icon: '⚡', ar: 'ردود جاهزة', en: 'Quick replies', run: MX.openSnippets });
   MX.cmdHooks.push(function (s, ls) { return MX.get('snippets', []).filter(function (x) { return ls && (x.k.toLowerCase().indexOf(ls) > -1); }).slice(0, 5).map(function (x) { return { icon: '⚡', label: '/' + x.k + ' · ' + x.v.slice(0, 40), run: function () { MX.insert(x.v); } }; }); });
 
   /* ===== text styles ===== */
@@ -896,7 +903,7 @@ window.__mx && window.__mx.module('chat', function (MX) {
     function render() { out.replaceChildren(); var s = inp.value || T('مرحبا Hello', 'Hello 123'); STYLES.forEach(function (st) { var r = st[1](s); out.append(h('div', { class: 'mx-bm' }, h('div', { class: 'mx-lbl' }, st[0]), h('div', { dir: 'auto', style: 'font-size:16px;word-break:break-word' }, r), h('div', { class: 'mx-row' }, MX.btn(T('أدخل في الشات', 'Insert in chat'), function () { if (ta && ta.value === inp.value) MX.setText(r, r.length); else MX.insert(r); }, 'sm'), MX.btn(T('نسخ', 'Copy'), function () { copyText(r); }, 'sm')))); }); }
     inp.addEventListener('input', render); MX.modal(T('أنماط الكتابة', 'Text styles'), h('div', { class: 'mx-col' }, inp, out)); render();
   };
-  MX.addTool({ id: 'styles', group: 'tools', icon: '🔤', ar: 'أنماط الكتابة (عريض، مشطوب، مقلوب، كشيدة…)', en: 'Text styles (bold, strike, flipped, kashida…)', run: MX.openStyles });
+  MX.addTool({ id: 'styles', group: 'tools', icon: '🔤', ar: 'أنماط الكتابة', en: 'Text styles', run: MX.openStyles });
 
   MX.css([
     '::highlight(mx-find){background:#ffd54a88;color:inherit}',
@@ -919,4 +926,279 @@ window.__mx && window.__mx.module('chat', function (MX) {
   MX.feature('chat.export', 'تصدير المحادثة TXT / HTML / JSON / نسخ / طباعة', 'Export chat as TXT / HTML / JSON / copy / print');
   MX.feature('snippets', 'ردود جاهزة: احفظ نص واكتب /اسم + مسافة لتوسيعه', 'Quick replies: save text, type /name + space to expand');
   MX.feature('text.styles', '14 نمط كتابة (عريض، مائل، مشطوب، مقلوب، دوائر، كشيدة عربي…)', '14 text styles (bold, italic, strike, flipped, circled, Arabic kashida…)');
+});
+window.__mx && window.__mx.module('privacy', function (MX) {
+  var h = MX.h, T = MX.T;
+  MX.css([
+    '.mx-lock{position:fixed;inset:0;z-index:2147483640;background:var(--background,#111);color:var(--foreground,#eee);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:inherit;padding:20px;text-align:center}',
+    '.mx-lock .pin{display:flex;gap:10px;direction:ltr}.mx-lock .pin i{width:14px;height:14px;border-radius:50%;border:2px solid var(--primary,#d4a84b)}.mx-lock .pin i.f{background:var(--primary,#d4a84b)}',
+    '.mx-pad{display:grid;grid-template-columns:repeat(3,64px);gap:10px;direction:ltr}.mx-pad button{height:56px;border-radius:50%;border:1px solid var(--border,#444);background:var(--secondary,#2a2a2a);color:inherit;font-size:20px;cursor:pointer}',
+    '.mx-pad button:active{filter:brightness(1.5)}',
+    '.mx-shake{animation:mxsh .3s}@keyframes mxsh{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}',
+    'html.mx-blur [data-message-bubble] .chat-message-text,html.mx-blur [data-message-bubble] img,html.mx-blur [data-message-bubble] video{filter:blur(7px);transition:filter .2s}',
+    'html.mx-blur [data-message-bubble]:hover .chat-message-text,html.mx-blur [data-message-bubble]:hover img,html.mx-blur [data-message-bubble]:hover video,html.mx-blur [data-message-bubble]:active .chat-message-text{filter:none}',
+    'html.mx-blur main header img,html.mx-blur nav img,html.mx-blur aside img{filter:blur(6px)}',
+    '.mx-panic{position:fixed;inset:0;z-index:2147483645;background:#fff;color:#999;display:flex;align-items:center;justify-content:center;font:14px sans-serif;cursor:default}'
+  ].join('\n'));
+
+  function sha(s) {
+    var enc = new TextEncoder().encode('mx-salt:' + s);
+    return crypto.subtle.digest('SHA-256', enc).then(function (b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''); });
+  }
+  var lockEl = null, last = Date.now();
+  function pad(onDigits, len, title, sub, onCancel) {
+    var val = '', dots = h('div', { class: 'pin' });
+    var msg = h('div', { class: 'mx-lbl' }, sub || '');
+    function draw() { dots.innerHTML = ''; for (var i = 0; i < len; i++) dots.appendChild(h('i', { class: i < val.length ? 'f' : '' })); }
+    function press(d) {
+      if (d === 'x') val = val.slice(0, -1); else if (val.length < len) val += d;
+      draw();
+      if (val.length === len) { var v = val; val = ''; Promise.resolve(onDigits(v, function (err) { msg.textContent = err || ''; dots.classList.add('mx-shake'); setTimeout(function () { dots.classList.remove('mx-shake'); draw(); }, 320); })); setTimeout(draw, 50); }
+    }
+    var keys = ['1','2','3','4','5','6','7','8','9', onCancel ? 'c' : '', '0', 'x'];
+    var g = h('div', { class: 'mx-pad' }, keys.map(function (k) {
+      if (!k) return h('span');
+      return h('button', { type: 'button', 'aria-label': k === 'x' ? T('مسح', 'Delete') : k === 'c' ? T('إلغاء', 'Cancel') : k, onclick: function () { if (k === 'c') onCancel(); else press(k); } }, k === 'x' ? '⌫' : k === 'c' ? '✕' : k);
+    }));
+    draw();
+    var box = h('div', { style: 'display:flex;flex-direction:column;align-items:center;gap:14px' }, h('div', { style: 'font-size:34px' }, '🔒'), h('b', null, title), dots, msg, g);
+    box._press = press;
+    return box;
+  }
+  function lockNow() {
+    var cfg = MX.get('lock', null);
+    if (!cfg || !cfg.hash) { MX.toast(T('فعّل قفل التطبيق الأول', 'Set up the app lock first')); return setupLock(); }
+    if (lockEl) return;
+    lockEl = h('div', { class: 'mx-lock', role: 'dialog', 'aria-label': T('التطبيق مقفول', 'App locked') });
+    var box = pad(function (v, bad) {
+      return sha(v).then(function (hh) {
+        if (hh === cfg.hash) { lockEl.remove(); lockEl = null; last = Date.now(); } else bad(T('الرمز غلط', 'Wrong PIN'));
+      });
+    }, cfg.len || 4, T('التطبيق مقفول', 'App locked'), T('اكتب الرمز', 'Enter your PIN'));
+    lockEl.appendChild(box); lockEl._box = box;
+    document.body.appendChild(lockEl);
+  }
+  MX.lockNow = lockNow;
+  function setupLock() {
+    var cfg = MX.get('lock', null), body = h('div', { class: 'mx-card-b' });
+    var m = MX.modal(T('قفل التطبيق', 'App lock'), body);
+    function render() {
+      cfg = MX.get('lock', null); body.innerHTML = '';
+      body.append(h('div', { class: 'mx-lbl' }, T('قفل بالرمز على الجهاز ده فقط. ده بيحجب الشاشة من اللي حواليك، مش تشفير للبيانات.', 'PIN lock on this device only. It hides the screen from people nearby; it is not data encryption.')));
+      if (cfg && cfg.hash) {
+        var sel = h('select', { class: 'mx-in' }, [0, 1, 2, 5, 15, 30].map(function (n) { return h('option', { value: n, selected: (cfg.auto || 0) === n }, n ? T('قفل تلقائي بعد ' + n + ' دقيقة', 'Auto-lock after ' + n + ' min') : T('بدون قفل تلقائي', 'No auto-lock')); }));
+        sel.onchange = function () { cfg.auto = +sel.value; MX.set('lock', cfg); MX.toast(T('اتحفظ', 'Saved')); };
+        var cb = h('input', { type: 'checkbox', checked: !!cfg.hide }); cb.onchange = function () { cfg.hide = cb.checked; MX.set('lock', cfg); };
+        body.append(sel, h('label', { class: 'mx-row' }, cb, T('اقفل لما أغيّر التبويب', 'Lock when I switch tabs')),
+          h('div', { class: 'mx-row' }, MX.btn(T('اقفل دلوقتي', 'Lock now'), function () { m.close(); setTimeout(lockNow, 50); }, 'pri'), MX.btn(T('غيّر الرمز', 'Change PIN'), function () { ask(); }), MX.btn(T('احذف القفل', 'Remove lock'), function () { MX.set('lock', null); MX.toast(T('اتشال القفل', 'Lock removed')); render(); })));
+      } else body.append(MX.btn(T('اعمل رمز', 'Set a PIN'), function () { ask(); }, 'pri'));
+    }
+    function ask() {
+      var first = null; body.innerHTML = '';
+      var pb;
+      function mk(title, fn) { if (pb) pb.remove(); pb = pad(fn, 4, title, T('4 أرقام', '4 digits'), render); body.appendChild(pb); }
+      mk(T('اكتب رمز جديد', 'Enter a new PIN'), function (v) { first = v; mk(T('أعد كتابة الرمز', 'Repeat the PIN'), function (v2, bad) {
+        if (v2 !== first) { bad(T('مش متطابق', 'No match')); return; }
+        return sha(v2).then(function (hh) { var old = MX.get('lock', {}) || {}; MX.set('lock', { hash: hh, len: 4, auto: old.auto || 0, hide: old.hide || false }); MX.toast(T('القفل اتفعّل', 'Lock enabled')); render(); });
+      }); });
+    }
+    render();
+  }
+  MX.addTool({ id: 'lock', group: 'privacy', icon: '🔒', ar: 'قفل التطبيق بالرمز', en: 'App lock (PIN)', run: setupLock });
+  MX.addTool({ id: 'locknow', group: 'privacy', icon: '🔐', ar: 'اقفل التطبيق دلوقتي', en: 'Lock now', run: lockNow });
+  var lk = MX.get('lock', null);
+  if (lk && lk.hash) lockNow();
+  ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) { document.addEventListener(ev, function () { last = Date.now(); }, true); });
+  setInterval(function () { var c = MX.get('lock', null); if (c && c.hash && c.auto && !lockEl && Date.now() - last > c.auto * 60000) lockNow(); }, 10000);
+  document.addEventListener('visibilitychange', function () { var c = MX.get('lock', null); if (document.hidden && c && c.hash && c.hide && !lockEl) lockNow(); });
+  MX.feature('lock', 'قفل التطبيق بـ PIN (SHA-256) + قفل تلقائي + قفل عند تغيير التبويب', 'PIN app lock (SHA-256) with auto-lock and lock on tab switch');
+
+  /* blur mode */
+  function setBlur(on) { document.documentElement.classList.toggle('mx-blur', on); MX.set('blur', on); }
+  if (MX.get('blur', false)) setBlur(true);
+  MX.addTool({ id: 'blur', group: 'privacy', icon: '🫥', ar: 'وضع التمويه (يخفي الرسايل لحد ما تلمسها)', en: 'Blur mode (hides messages until you hover/tap)', run: function () { var on = !MX.get('blur', false); setBlur(on); MX.toast(on ? T('التمويه شغال', 'Blur on') : T('التمويه مقفول', 'Blur off')); } });
+  MX.feature('blur', 'وضع التمويه للرسايل والصور', 'Blur mode for messages and pictures');
+
+  /* panic hide */
+  var oldTitle = null, panicEl = null;
+  function panic() {
+    if (panicEl) return;
+    oldTitle = document.title; document.title = 'New Tab';
+    var taps = 0;
+    panicEl = h('div', { class: 'mx-panic', onclick: function () { taps++; setTimeout(function () { taps = 0; }, 1200); if (taps >= 3) unpanic(); } }, '');
+    document.body.appendChild(panicEl);
+    MX.toast(T('اضغط 3 مرات على الشاشة للرجوع', 'Tap the screen 3 times to go back'), 2600);
+  }
+  function unpanic() { if (panicEl) { panicEl.remove(); panicEl = null; document.title = oldTitle || document.title; } }
+  MX.panic = panic;
+  MX.addTool({ id: 'panic', group: 'privacy', icon: '🙈', ar: 'إخفاء فوري (شاشة بيضاء)', en: 'Panic hide (blank screen)', run: panic });
+  document.addEventListener('keydown', function (e) { if (e.altKey && (e.key === 'h' || e.key === 'H' || e.key === 'ا')) { e.preventDefault(); panicEl ? unpanic() : panic(); } });
+  MX.feature('panic', 'إخفاء فوري بشاشة بيضاء (زرار أو Alt+H على الكمبيوتر)', 'Panic hide blank screen (button, or Alt+H on desktop)');
+});
+window.__mx && window.__mx.module('prod', function (MX) {
+  var h = MX.h, T = MX.T;
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  var beepCtx = null;
+  function beep(n) {
+    try {
+      beepCtx = beepCtx || new (window.AudioContext || window.webkitAudioContext)();
+      for (var i = 0; i < (n || 3); i++) {
+        var o = beepCtx.createOscillator(), g = beepCtx.createGain(); o.connect(g); g.connect(beepCtx.destination);
+        o.frequency.value = 880; g.gain.value = 0.15; o.start(beepCtx.currentTime + i * 0.35); o.stop(beepCtx.currentTime + i * 0.35 + 0.2);
+      }
+    } catch (e) {}
+  }
+  function notify(title, body) {
+    MX.toast('🔔 ' + title + (body ? ': ' + body : ''), 5000); beep(3);
+    try { if ('Notification' in window && Notification.permission === 'granted') new Notification(title, { body: body || '' }); } catch (e) {}
+  }
+  MX.notify = notify;
+
+  /* ---------- notes ---------- */
+  function notes() {
+    var body = h('div', { class: 'mx-card-b' }), m = MX.modal(T('ملاحظاتي', 'My notes'), body, { wide: true });
+    var q = '';
+    function render(editId) {
+      var list = MX.get('notes', []); body.innerHTML = '';
+      if (editId) {
+        var n = list.filter(function (x) { return x.id === editId; })[0] || { id: uid(), t: '', b: '' };
+        var ti = h('input', { class: 'mx-in', placeholder: T('العنوان', 'Title'), value: n.t }), bo = h('textarea', { class: 'mx-in', rows: 9, placeholder: T('اكتب ملاحظتك…', 'Write your note…') }); bo.value = n.b;
+        body.append(ti, bo, h('div', { class: 'mx-row' },
+          MX.btn(T('حفظ', 'Save'), function () {
+            if (!ti.value.trim() && !bo.value.trim()) return render();
+            n.t = ti.value.trim(); n.b = bo.value; n.at = Date.now();
+            var l = MX.get('notes', []).filter(function (x) { return x.id !== n.id; }); l.unshift(n); MX.set('notes', l); MX.toast(T('اتحفظت', 'Saved')); render();
+          }, 'pri'),
+          MX.btn(T('حطها في الرسالة', 'Put in message'), function () { if (MX.insert(bo.value)) m.close(); }),
+          MX.btn(T('رجوع', 'Back'), function () { render(); })));
+        return;
+      }
+      var s = h('input', { class: 'mx-in', placeholder: T('ابحث في الملاحظات', 'Search notes'), value: q, oninput: function (e) { q = e.target.value; drawList(); } });
+      var lw = h('div', { class: 'mx-grid' });
+      function drawList() {
+        lw.innerHTML = ''; var f = list.filter(function (x) { return (x.t + ' ' + x.b).toLowerCase().indexOf(q.toLowerCase()) > -1; });
+        if (!f.length) lw.append(h('div', { class: 'mx-lbl' }, T('مفيش ملاحظات', 'No notes')));
+        f.forEach(function (x) {
+          lw.append(h('div', { class: 'mx-row', style: 'justify-content:space-between;border:1px solid var(--border,#444);border-radius:12px;padding:8px 10px' },
+            h('div', { style: 'min-width:0;flex:1;cursor:pointer', onclick: function () { render(x.id); } }, h('b', null, x.t || T('(بدون عنوان)', '(untitled)')), h('div', { class: 'mx-lbl', style: 'white-space:nowrap;overflow:hidden;text-overflow:ellipsis' }, x.b.slice(0, 80))),
+            MX.btn('🗑', function () { MX.set('notes', MX.get('notes', []).filter(function (y) { return y.id !== x.id; })); render(); }, 'sm')));
+        });
+      }
+      body.append(h('div', { class: 'mx-row' }, s, MX.btn(T('+ ملاحظة', '+ Note'), function () { render('new'); }, 'pri')), lw); drawList();
+    }
+    render();
+  }
+  MX.addTool({ id: 'notes', group: 'prod', icon: '📝', ar: 'ملاحظاتي', en: 'My notes', run: notes });
+  MX.feature('notes', 'ملاحظات شخصية مع بحث وإرسال محتواها للرسالة', 'Personal notes with search and insert into message');
+
+  /* ---------- todo ---------- */
+  function todo() {
+    var body = h('div', { class: 'mx-card-b' }); MX.modal(T('المهام', 'To-do list'), body);
+    function render() {
+      var list = MX.get('todos', []); body.innerHTML = '';
+      var inp = h('input', { class: 'mx-in', style: 'flex:1', placeholder: T('مهمة جديدة…', 'New task…') });
+      function add() { var v = inp.value.trim(); if (!v) return; list.push({ id: uid(), t: v, d: false }); MX.set('todos', list); render(); }
+      inp.onkeydown = function (e) { if (e.key === 'Enter') add(); };
+      body.append(h('div', { class: 'mx-row' }, inp, MX.btn(T('إضافة', 'Add'), add, 'pri')));
+      var done = list.filter(function (x) { return x.d; }).length;
+      body.append(h('div', { class: 'mx-lbl' }, T('خلصت ' + done + ' من ' + list.length, done + ' of ' + list.length + ' done')));
+      list.forEach(function (x) {
+        var cb = h('input', { type: 'checkbox', checked: x.d }); cb.onchange = function () { x.d = cb.checked; MX.set('todos', list); render(); };
+        body.append(h('div', { class: 'mx-row', style: 'justify-content:space-between' }, h('label', { class: 'mx-row', style: 'flex:1;' + (x.d ? 'text-decoration:line-through;opacity:.55' : '') }, cb, x.t),
+          MX.btn('✕', function () { MX.set('todos', list.filter(function (y) { return y.id !== x.id; })); render(); }, 'sm')));
+      });
+      if (done) body.append(MX.btn(T('امسح اللي خلص', 'Clear completed'), function () { MX.set('todos', list.filter(function (y) { return !y.d; })); render(); }));
+    }
+    render();
+  }
+  MX.addTool({ id: 'todo', group: 'prod', icon: '✅', ar: 'قائمة المهام', en: 'To-do list', run: todo });
+  MX.feature('todo', 'قائمة مهام بعدّاد الإنجاز', 'To-do list with progress count');
+
+  /* ---------- reminders ---------- */
+  function reminders() {
+    var body = h('div', { class: 'mx-card-b' }); MX.modal(T('التذكيرات', 'Reminders'), body);
+    function render() {
+      var list = MX.get('rem', []).sort(function (a, b) { return a.at - b.at; }); body.innerHTML = '';
+      var txt = h('input', { class: 'mx-in', placeholder: T('فكّرني بـ…', 'Remind me to…') });
+      var mins = h('input', { class: 'mx-in', type: 'number', min: 1, value: 10, style: 'width:80px' });
+      var when = h('input', { class: 'mx-in', type: 'datetime-local' });
+      body.append(txt,
+        h('div', { class: 'mx-row' }, h('span', { class: 'mx-lbl' }, T('بعد', 'In')), mins, h('span', { class: 'mx-lbl' }, T('دقيقة', 'min')), MX.btn(T('أضف', 'Add'), function () {
+          if (!txt.value.trim()) return MX.toast(T('اكتب التذكير', 'Write the reminder'));
+          var n = Math.max(1, +mins.value || 1); add(txt.value.trim(), Date.now() + n * 60000);
+        }, 'pri')),
+        h('div', { class: 'mx-row' }, h('span', { class: 'mx-lbl' }, T('أو وقت محدد', 'Or at')), when, MX.btn(T('أضف', 'Add'), function () {
+          if (!txt.value.trim() || !when.value) return MX.toast(T('اكتب التذكير والوقت', 'Add text and time'));
+          var t = new Date(when.value).getTime(); if (t < Date.now()) return MX.toast(T('الوقت فات', 'That time has passed')); add(txt.value.trim(), t);
+        })),
+        MX.btn(T('اسمح بإشعارات المتصفح', 'Allow browser notifications'), function () { if ('Notification' in window) Notification.requestPermission().then(function (p) { MX.toast(p === 'granted' ? T('تمام', 'Allowed') : T('مش مسموح', 'Not allowed')); }); else MX.toast(T('المتصفح مش بيدعم', 'Not supported')); }, 'sm'),
+        h('div', { class: 'mx-lbl' }, T('التذكير بيشتغل والتطبيق مفتوح.', 'Reminders fire while the app is open.')));
+      if (!list.length) body.append(h('div', { class: 'mx-lbl' }, T('مفيش تذكيرات', 'No reminders')));
+      list.forEach(function (r) { body.append(h('div', { class: 'mx-row', style: 'justify-content:space-between' }, h('span', null, '⏰ ' + new Date(r.at).toLocaleString() + ' · ' + r.t), MX.btn('✕', function () { MX.set('rem', MX.get('rem', []).filter(function (y) { return y.id !== r.id; })); render(); }, 'sm'))); });
+    }
+    function add(t, at) { var l = MX.get('rem', []); l.push({ id: uid(), t: t, at: at }); MX.set('rem', l); MX.toast(T('اتضاف التذكير', 'Reminder added')); render(); }
+    render();
+  }
+  function tick() {
+    var l = MX.get('rem', []), now = Date.now(), due = l.filter(function (r) { return r.at <= now; });
+    if (!due.length) return;
+    MX.set('rem', l.filter(function (r) { return r.at > now; }));
+    due.forEach(function (r) { notify(T('تذكير', 'Reminder'), r.t); });
+  }
+  MX._tick = tick; setInterval(tick, 5000); setTimeout(tick, 1500);
+  MX.addTool({ id: 'rem', group: 'prod', icon: '⏰', ar: 'تذكيرات', en: 'Reminders', run: reminders });
+  MX.feature('reminders', 'تذكيرات بعد مدة أو في وقت محدد (إشعار + صوت)', 'Reminders after a delay or at a set time (notification + sound)');
+
+  /* ---------- timer / stopwatch / pomodoro ---------- */
+  var timer = { mode: 'timer', end: 0, left: 0, run: false, sw: 0, swStart: 0, label: '' };
+  function fmt(ms) { var s = Math.max(0, Math.round(ms / 1000)), hh = Math.floor(s / 3600), mm = Math.floor(s % 3600 / 60), ss = s % 60; return (hh ? hh + ':' : '') + ('0' + mm).slice(-2) + ':' + ('0' + ss).slice(-2); }
+  var chip = null;
+  function updChip() {
+    var active = timer.run && timer.mode !== 'sw';
+    if (!active) { if (chip) { chip.remove(); chip = null; } return; }
+    if (!chip) { chip = h('button', { type: 'button', class: 'mx-chip', title: T('المؤقت', 'Timer'), onclick: clocks }); document.body.appendChild(chip); }
+    chip.textContent = '⏱ ' + fmt(timer.end - Date.now());
+  }
+  MX.css('.mx-chip{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:2147483000;background:var(--primary,#d4a84b);color:var(--primary-foreground,#111);border:0;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:700;cursor:pointer;box-shadow:0 2px 10px #0006}');
+  setInterval(function () {
+    if (timer.run && timer.mode !== 'sw' && Date.now() >= timer.end) { timer.run = false; notify(timer.label || T('انتهى الوقت', 'Time is up'), ''); if (timer.mode === 'pomo') { timer.pomoNext = !timer.pomoNext; } }
+    updChip();
+  }, 500);
+  function clocks() {
+    var body = h('div', { class: 'mx-card-b' }), disp = h('div', { style: 'font-size:44px;text-align:center;font-variant-numeric:tabular-nums;direction:ltr' }, '00:00'), iv;
+    var m = MX.modal(T('مؤقت وساعة إيقاف', 'Timer & stopwatch'), body, { onclose: function () { clearInterval(iv); } });
+    function paint() {
+      if (timer.mode === 'sw') disp.textContent = fmt(timer.run ? Date.now() - timer.swStart + timer.sw : timer.sw);
+      else disp.textContent = fmt(timer.run ? timer.end - Date.now() : timer.left);
+    }
+    iv = setInterval(paint, 250);
+    function render() {
+      body.innerHTML = '';
+      var tabs = h('div', { class: 'mx-row' }, [['timer', T('مؤقت', 'Timer')], ['sw', T('ساعة إيقاف', 'Stopwatch')], ['pomo', T('بومودورو', 'Pomodoro')]].map(function (x) {
+        return MX.btn(x[1], function () { if (timer.run) return MX.toast(T('أوقف الحالي الأول', 'Stop the current one first')); timer.mode = x[0]; if (x[0] === 'pomo') timer.left = (timer.pomoNext ? 5 : 25) * 60000; render(); }, timer.mode === x[0] ? 'on' : '');
+      }));
+      body.append(tabs, disp);
+      if (timer.mode === 'timer') {
+        var mn = h('input', { class: 'mx-in', type: 'number', min: 1, value: Math.max(1, Math.round((timer.left || 300000) / 60000)), style: 'width:90px' });
+        body.append(h('div', { class: 'mx-row' }, [1, 5, 10, 15, 30].map(function (n) { return MX.btn(n + 'm', function () { if (!timer.run) { timer.left = n * 60000; mn.value = n; paint(); } }, 'sm'); }), mn, h('span', { class: 'mx-lbl' }, T('دقيقة', 'min'))));
+        body.append(h('div', { class: 'mx-row' }, MX.btn(timer.run ? T('إيقاف', 'Stop') : T('ابدأ', 'Start'), function () {
+          if (timer.run) { timer.left = timer.end - Date.now(); timer.run = false; } else { if (!timer.left || timer.left < 1000) timer.left = Math.max(1, +mn.value || 1) * 60000; timer.end = Date.now() + timer.left; timer.run = true; timer.label = T('انتهى المؤقت', 'Timer finished'); }
+          render(); }, 'pri'), MX.btn(T('صفّر', 'Reset'), function () { timer.run = false; timer.left = 0; render(); })));
+        if (!timer.run && !timer.left) timer.left = +mn.value * 60000;
+      } else if (timer.mode === 'pomo') {
+        body.append(h('div', { class: 'mx-lbl' }, timer.pomoNext ? T('وقت الراحة (5 دقايق)', 'Break (5 min)') : T('وقت التركيز (25 دقيقة)', 'Focus (25 min)')));
+        body.append(h('div', { class: 'mx-row' }, MX.btn(timer.run ? T('إيقاف', 'Stop') : T('ابدأ', 'Start'), function () {
+          if (timer.run) { timer.left = timer.end - Date.now(); timer.run = false; } else { if (!timer.left || timer.left < 1000) timer.left = (timer.pomoNext ? 5 : 25) * 60000; timer.end = Date.now() + timer.left; timer.run = true; timer.label = timer.pomoNext ? T('الراحة خلصت، ارجع اشتغل', 'Break over, back to work') : T('جلسة التركيز خلصت، خد راحة', 'Focus done, take a break'); }
+          render(); }, 'pri'), MX.btn(T('صفّر', 'Reset'), function () { timer.run = false; timer.pomoNext = false; timer.left = 25 * 60000; render(); })));
+      } else {
+        body.append(h('div', { class: 'mx-row' }, MX.btn(timer.run ? T('إيقاف', 'Stop') : T('ابدأ', 'Start'), function () {
+          if (timer.run) { timer.sw += Date.now() - timer.swStart; timer.run = false; } else { timer.swStart = Date.now(); timer.run = true; } render(); }, 'pri'),
+          MX.btn(T('صفّر', 'Reset'), function () { timer.run = false; timer.sw = 0; render(); })));
+      }
+      paint();
+    }
+    render();
+  }
+  MX.addTool({ id: 'timer', group: 'prod', icon: '⏱', ar: 'مؤقت وساعة إيقاف وبومودورو', en: 'Timer, stopwatch, pomodoro', run: clocks });
+  MX.feature('timer', 'مؤقت تنازلي + ساعة إيقاف + بومودورو (مع عدّاد ظاهر وصوت)', 'Countdown timer, stopwatch, pomodoro (visible countdown + sound)');
 });
