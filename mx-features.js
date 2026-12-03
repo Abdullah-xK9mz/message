@@ -4917,3 +4917,236 @@ window.__mx && window.__mx.module('utils3', function (MX) {
   MX.addTool({ id: 'colorlab', group: 'tools', icon: '🎨', ar: 'معمل الألوان والتباين', en: 'Color converter & palettes', run: colorUi });
   MX.feature('colorlab', 'بيحول الألوان hex وrgb ويقيس التباين ويعمل لوحات عشوائية', 'Converts hex/rgb colors, measures contrast, makes random palettes');
 });
+/* minesweeper, connect four, sliding puzzle, math sprint */
+window.__mx && window.__mx.module('games4', function (MX) {
+  var h = MX.h, T = MX.T;
+  var G = MX.games;
+
+  /* ---------- minesweeper ---------- */
+  G.mines = {
+    s: null,
+    start: function (n, m) {
+      n = n || 9; m = m || 10;
+      var cells = [], i;
+      for (i = 0; i < n * n; i++) cells.push({ mine: false, open: false, flag: false, adj: 0 });
+      var placed = 0;
+      while (placed < m) { var k = Math.floor(Math.random() * n * n); if (!cells[k].mine) { cells[k].mine = true; placed++; } }
+      for (i = 0; i < n * n; i++) {
+        var x = i % n, y = Math.floor(i / n), c = 0;
+        for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+          var nx = x + dx, ny = y + dy;
+          if (nx >= 0 && nx < n && ny >= 0 && ny < n && cells[ny * n + nx].mine) c++;
+        }
+        cells[i].adj = c;
+      }
+      G.mines.s = { n: n, mines: m, cells: cells, dead: false, won: false };
+      return G.mines.s;
+    },
+    open: function (i) {
+      var s = G.mines.s; if (!s || s.dead || s.won) return null;
+      var c = s.cells[i]; if (!c || c.open || c.flag) return null;
+      if (c.mine) { c.open = true; s.dead = true; return { dead: true }; }
+      var stack = [i];
+      while (stack.length) {
+        var j = stack.pop(), cc = s.cells[j];
+        if (cc.open || cc.flag || cc.mine) continue;
+        cc.open = true;
+        if (cc.adj === 0) {
+          var x = j % s.n, y = Math.floor(j / s.n);
+          for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+            var nx = x + dx, ny = y + dy;
+            if (nx >= 0 && nx < s.n && ny >= 0 && ny < s.n) stack.push(ny * s.n + nx);
+          }
+        }
+      }
+      var closed = s.cells.filter(function (z) { return !z.open; }).length;
+      if (closed === s.mines) s.won = true;
+      return { won: s.won, dead: false };
+    },
+    toggleFlag: function (i) {
+      var s = G.mines.s; if (!s || s.dead || s.won) return null;
+      var c = s.cells[i]; if (!c || c.open) return null;
+      c.flag = !c.flag; return c.flag;
+    }
+  };
+  function minesUi() {
+    var grid = h('div', { style: 'display:grid;gap:3px;justify-content:center' });
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center' });
+    function render() {
+      var s = G.mines.s;
+      grid.style.gridTemplateColumns = 'repeat(' + s.n + ',30px)';
+      grid.innerHTML = '';
+      s.cells.forEach(function (c, i) {
+        var b = h('button', {
+          type: 'button', class: 'mx-b sm', style: 'width:30px;height:30px;padding:0;font-size:13px' + (c.open ? ';opacity:.55' : ''),
+          onclick: function () {
+            var r = G.mines.open(i);
+            if (r && r.dead) st.textContent = T('خسرت! 💥', 'Boom! 💥');
+            if (G.mines.s.won) st.textContent = T('كسبت! 🎉', 'You win! 🎉');
+            render();
+          },
+          oncontextmenu: function (e) { e.preventDefault(); G.mines.toggleFlag(i); render(); }
+        }, c.open ? (c.mine ? '💥' : (c.adj || '')) : (c.flag ? '🚩' : ''));
+        grid.appendChild(b);
+      });
+      var flags = s.cells.filter(function (z) { return z.flag; }).length;
+      if (!s.dead && !s.won) st.textContent = '💣 ' + s.mines + ' · 🚩 ' + flags + T(' (كليك يمين = علم)', ' (right-click = flag)');
+    }
+    G.mines.start();
+    render();
+    MX.modal(T('كانسة الألغام 💣', 'Minesweeper 💣'), h('div', { class: 'mx-col' }, st, grid,
+      h('button', { type: 'button', class: 'mx-b sm', onclick: function () { G.mines.start(); render(); } }, T('جديدة 🔄', 'New 🔄'))));
+  }
+  MX.addTool({ id: 'mines', group: 'games', icon: '💣', ar: 'كانسة الألغام', en: 'Minesweeper', run: minesUi });
+  MX.feature('mines', 'لعبة كانسة الألغام الكلاسيكية بالأعلام والفتح المتسلسل', 'Classic minesweeper with flags and flood-fill opening');
+
+  /* ---------- connect four ---------- */
+  G.c4 = {
+    s: null,
+    start: function () { G.c4.s = { b: Array(42).fill(0), turn: 1, over: false, winner: 0 }; return G.c4.s; },
+    drop: function (col) {
+      var s = G.c4.s; if (!s || s.over || col < 0 || col > 6) return null;
+      for (var r = 5; r >= 0; r--) {
+        if (!s.b[r * 7 + col]) {
+          s.b[r * 7 + col] = s.turn;
+          var w = G.c4.checkWin(r, col);
+          if (w) { s.over = true; s.winner = s.turn; }
+          else if (s.b.indexOf(0) === -1) { s.over = true; s.winner = 0; }
+          else s.turn = 3 - s.turn;
+          return { row: r, winner: s.winner, over: s.over };
+        }
+      }
+      return null;
+    },
+    checkWin: function (r, c) {
+      var s = G.c4.s, p = s.b[r * 7 + c];
+      var dirs = [[1, 0], [0, 1], [1, 1], [1, -1]];
+      for (var d = 0; d < 4; d++) {
+        var n = 1;
+        for (var sgn = -1; sgn <= 1; sgn += 2) {
+          var x = c + dirs[d][0] * sgn, y = r + dirs[d][1] * sgn;
+          while (x >= 0 && x < 7 && y >= 0 && y < 6 && s.b[y * 7 + x] === p) { n++; x += dirs[d][0] * sgn; y += dirs[d][1] * sgn; }
+        }
+        if (n >= 4) return true;
+      }
+      return false;
+    }
+  };
+  function c4Ui() {
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center' });
+    var grid = h('div', { style: 'display:grid;grid-template-columns:repeat(7,38px);gap:4px;justify-content:center' });
+    function render() {
+      var s = G.c4.s;
+      grid.innerHTML = '';
+      st.textContent = s.over ? (s.winner ? (s.winner === 1 ? T('الأحمر كسب! 🔴', 'Red wins! 🔴') : T('الأصفر كسب! 🟡', 'Yellow wins! 🟡')) : T('تعادل!', 'Draw!')) : (s.turn === 1 ? T('دور الأحمر 🔴', 'Red to play 🔴') : T('دور الأصفر 🟡', 'Yellow to play 🟡'));
+      for (var i = 0; i < 42; i++) (function (i) {
+        var v = s.b[i];
+        grid.appendChild(h('button', {
+          type: 'button', style: 'width:38px;height:38px;border-radius:50%;border:none;font-size:16px;background:' + (v === 1 ? '#e5484d' : v === 2 ? '#e5a50a' : '#2a2a35'),
+          onclick: function () { G.c4.drop(i % 7); render(); }
+        }, v ? '' : ''));
+      })(i);
+    }
+    G.c4.start(); render();
+    MX.modal(T('أربعة تكسب 🔴', 'Connect Four 🔴'), h('div', { class: 'mx-col' }, st, grid,
+      h('button', { type: 'button', class: 'mx-b sm', onclick: function () { G.c4.start(); render(); } }, T('جديدة 🔄', 'New 🔄'))));
+  }
+  MX.addTool({ id: 'c4', group: 'games', icon: '🔴', ar: 'أربعة تكسب للاعبين', en: 'Connect Four (2 players)', run: c4Ui });
+  MX.feature('c4', 'لعبة أربعة تكسب للاعبين على نفس الجهاز', 'Two-player Connect Four on the same device');
+
+  /* ---------- sliding puzzle ---------- */
+  G.slide = {
+    s: null,
+    start: function () {
+      var a = [1, 2, 3, 4, 5, 6, 7, 8, 0], i;
+      do {
+        for (i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; }
+      } while (!G.slide.solvable(a) || G.slide.solved(a));
+      G.slide.s = { b: a, moves: 0 };
+      return G.slide.s;
+    },
+    solvable: function (a) {
+      var inv = 0;
+      for (var i = 0; i < 9; i++) for (var j = i + 1; j < 9; j++) if (a[i] && a[j] && a[i] > a[j]) inv++;
+      return inv % 2 === 0;
+    },
+    solved: function (a) { for (var i = 0; i < 8; i++) if (a[i] !== i + 1) return false; return true; },
+    move: function (i) {
+      var s = G.slide.s; if (!s) return false;
+      var z = s.b.indexOf(0), zx = z % 3, zy = Math.floor(z / 3), ix = i % 3, iy = Math.floor(i / 3);
+      if (Math.abs(zx - ix) + Math.abs(zy - iy) !== 1) return false;
+      s.b[z] = s.b[i]; s.b[i] = 0; s.moves++;
+      return true;
+    },
+    won: function () { return G.slide.s && G.slide.solved(G.slide.s.b); }
+  };
+  function slideUi() {
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center' });
+    var grid = h('div', { style: 'display:grid;grid-template-columns:repeat(3,64px);gap:5px;justify-content:center' });
+    function render() {
+      var s = G.slide.s;
+      grid.innerHTML = '';
+      st.textContent = G.slide.won() ? T('حليتها في ', 'Solved in ') + s.moves + T(' حركة! 🎉', ' moves! 🎉') : T('الحركات: ', 'Moves: ') + s.moves;
+      s.b.forEach(function (v, i) {
+        grid.appendChild(h('button', {
+          type: 'button', class: 'mx-b', style: 'width:64px;height:64px;font-size:22px' + (v ? '' : ';visibility:hidden'),
+          onclick: function () { G.slide.move(i); render(); }
+        }, v ? String(v) : ''));
+      });
+    }
+    G.slide.start(); render();
+    MX.modal(T('الأحجية المنزلقة 🧩', 'Sliding puzzle 🧩'), h('div', { class: 'mx-col' }, st, grid,
+      h('button', { type: 'button', class: 'mx-b sm', onclick: function () { G.slide.start(); render(); } }, T('جديدة 🔄', 'New 🔄'))));
+  }
+  MX.addTool({ id: 'slide', group: 'games', icon: '🧩', ar: 'الأحجية المنزلقة 8 أرقام', en: '8-puzzle sliding game', run: slideUi });
+  MX.feature('slide', 'أحجية الأرقام المنزلقة مع عداد حركات وتوليد قابل للحل دايما', 'Sliding 8-puzzle with move counter and always-solvable shuffles');
+
+  /* ---------- math sprint ---------- */
+  G.math = {
+    s: null,
+    start: function (secs) { G.math.s = { ok: 0, n: 0, end: Date.now() + (secs || 60) * 1000, q: null }; G.math.next(); return G.math.s; },
+    next: function () {
+      var s = G.math.s, a = 2 + Math.floor(Math.random() * (8 + s.ok)), b = 2 + Math.floor(Math.random() * (8 + s.ok));
+      var ops = ['+', '-', '×'], op = ops[Math.floor(Math.random() * 3)];
+      if (op === '-' && b > a) { var t = a; a = b; b = t; }
+      var ans = op === '+' ? a + b : op === '-' ? a - b : a * b;
+      s.q = { txt: a + ' ' + op + ' ' + b, ans: ans };
+      return s.q;
+    },
+    answer: function (v) {
+      var s = G.math.s; if (!s || !s.q) return null;
+      var ok = +v === s.q.ans;
+      s.n++; if (ok) s.ok++;
+      G.math.next();
+      return ok;
+    },
+    timeLeft: function () { return Math.max(0, G.math.s.end - Date.now()); },
+    over: function () { return G.math.timeLeft() <= 0; }
+  };
+  function mathUi() {
+    var q = h('div', { class: 'mx-lbl', style: 'font-size:30px;text-align:center;font-family:monospace' });
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center' });
+    var inp = h('input', { class: 'mx-in', type: 'number', style: 'width:110px;text-align:center' });
+    var iv = null;
+    function tick() {
+      var t = Math.ceil(G.math.timeLeft() / 1000);
+      if (G.math.over()) {
+        clearInterval(iv);
+        st.textContent = T('خلص الوقت! صح ', 'Time up! Correct ') + G.math.s.ok + T(' من ', ' of ') + G.math.s.n;
+        q.textContent = '🏁';
+      } else st.textContent = '⏱ ' + t + T(' ث · صح: ', 's · ok: ') + G.math.s.ok;
+    }
+    function ask() { q.textContent = G.math.s.q.txt + ' = ?'; inp.value = ''; inp.focus(); }
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !G.math.over()) { G.math.answer(inp.value); ask(); }
+    });
+    MX.modal(T('سباق الحساب 🧮', 'Math sprint 🧮'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-lbl', style: 'text-align:center' }, T('٦٠ ثانية، أكبر عدد إجابات صح', '60 seconds, as many correct as you can')),
+      st, q,
+      h('div', { class: 'mx-row', style: 'justify-content:center;gap:6px' }, inp,
+        h('button', { type: 'button', class: 'mx-b', onclick: function () { if (!G.math.over()) { G.math.answer(inp.value); ask(); } } }, T('✓', '✓')))));
+    G.math.start(); ask(); tick(); iv = setInterval(tick, 250);
+  }
+  MX.addTool({ id: 'mathsprint', group: 'games', icon: '🧮', ar: 'سباق الحساب ٦٠ ثانية', en: '60-second math sprint', run: mathUi });
+  MX.feature('mathsprint', 'سباق حساب ضد الساعة بأسئلة بتصعب كل ما تتقدم', 'Timed math sprint with questions that get harder as you score');
+});
