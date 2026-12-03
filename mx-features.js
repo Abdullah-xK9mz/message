@@ -2116,3 +2116,42 @@ window.__mx && window.__mx.module('calc3', function (MX) {
   mini({ id: 'untilclock', icon: '⏳', title: T('كام ساعة لحد وقت', 'Time until'), ar: 'الوقت المتبقي لحد ساعة معينة', en: 'Time left until a clock time',
     fields: [F('الساعة', 'Clock time', 'time', '18:00')], fn: function (t) { var p = t.split(':').map(Number); if (p.length < 2 || isNaN(p[0])) throw new Error(T('ادخل وقت', 'Enter a time')); var now = new Date(), x = new Date(now); x.setHours(p[0], p[1], 0, 0); if (x < now) x.setDate(x.getDate() + 1); var m = Math.round((x - now) / 60000); return Math.floor(m / 60) + T(' ساعة و', ' h ') + m % 60 + T(' دقيقة', ' min'); } });
 });
+window.__mx && window.__mx.module('msgx', function (MX) {
+  var h = MX.h, T = MX.T, A = MX.msgActions, X = (MX.msgx = {});
+  function copy(s, ok) { try { navigator.clipboard.writeText(s).then(function () { MX.toast(ok || T('اتنسخ', 'Copied')); }, function () { fallback(s, ok); }); } catch (e) { fallback(s, ok); } }
+  function fallback(s, ok) { var t = h('textarea', { style: 'position:fixed;opacity:0' }); t.value = s; document.body.appendChild(t); t.select(); try { document.execCommand('copy'); MX.toast(ok || T('اتنسخ', 'Copied')); } catch (e) { MX.toast(T('النسخ مش مدعوم', 'Copy not supported')); } t.remove(); }
+  X.codes = function (t) { return (t.replace(/(\d)[\s-](?=\d)/g, '$1').match(/\b\d{4,8}\b/g) || []); };
+  X.wa = function (t) { return 'https://wa.me/?text=' + encodeURIComponent(t.slice(0, 1500)); };
+  X.search = function (t) { return 'https://duckduckgo.com/?q=' + encodeURIComponent(t.slice(0, 200)); };
+  X.digits = function (t) { var a = /[٠-٩]/.test(t); return a ? t.replace(/[٠-٩]/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }) : t.replace(/\d/g, function (d) { return '٠١٢٣٤٥٦٧٨٩'[d]; }); };
+  X.ics = function (title, start, mins) {
+    function f(d) { return d.getUTCFullYear() + ('0' + (d.getUTCMonth() + 1)).slice(-2) + ('0' + d.getUTCDate()).slice(-2) + 'T' + ('0' + d.getUTCHours()).slice(-2) + ('0' + d.getUTCMinutes()).slice(-2) + '00Z'; }
+    var e = new Date(start.getTime() + mins * 60000), clean = title.replace(/[\r\n]+/g, ' ').replace(/([,;\\])/g, '\\$1').slice(0, 200);
+    return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Message//EN', 'BEGIN:VEVENT', 'UID:' + start.getTime() + '@message', 'DTSTAMP:' + f(new Date()), 'DTSTART:' + f(start), 'DTEND:' + f(e), 'SUMMARY:' + clean, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  };
+  X.translate = function (t, to) { return fetch('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(t.slice(0, 450)) + '&langpair=' + (to === 'ar' ? 'en|ar-EG' : 'ar-EG|en')).then(function (r) { return r.json(); }).then(function (j) { if (!j.responseData || !j.responseData.translatedText) throw new Error('no result'); return j.responseData.translatedText; }); };
+  function txt(i) { return i.text || ''; }
+  function need(i) { if (!txt(i)) { MX.toast(T('الرسالة مفيهاش نص', 'This message has no text')); return false; } return true; }
+  A.push({ icon: '🔐', label: function () { return T('انسخ الكود (OTP)', 'Copy code (OTP)'); }, run: function (i, close) { if (!need(i)) return; var c = X.codes(txt(i)); if (!c.length) return MX.toast(T('مفيش كود في الرسالة', 'No code in this message')); copy(c[0], T('اتنسخ الكود ', 'Copied code ') + c[0]); close(); } });
+  A.push({ icon: '🔤', label: function () { return T('ترجمة هنا (عربي/إنجليزي)', 'Translate here (AR/EN)'); }, run: function (i) { if (!need(i)) return; var t = txt(i), to = /[\u0600-\u06FF]/.test(t) ? 'en' : 'ar', out = h('div', { class: 'mx-quote', dir: 'auto' }, T('بترجم...', 'Translating...'));
+    MX.modal(T('الترجمة', 'Translation'), h('div', { class: 'mx-card-b' }, h('div', { class: 'mx-quote', dir: 'auto' }, t), out, h('div', { class: 'mx-row' }, MX.btn(T('انسخ الترجمة', 'Copy translation'), function () { copy(out.textContent); }), MX.btn(T('حطها في الرسالة', 'Insert in message'), function () { MX.insert(out.textContent); MX.toast(T('اتضافت', 'Inserted')); }, 'pri'))));
+    X.translate(t, to).then(function (r) { out.textContent = r; }, function () { out.textContent = T('الترجمة فشلت، جرب تاني', 'Translation failed, try again'); }); } });
+  A.push({ icon: '🟢', label: function () { return T('شاركها على واتساب', 'Share on WhatsApp'); }, run: function (i) { if (need(i)) window.open(X.wa(txt(i)), '_blank', 'noopener'); } });
+  A.push({ icon: '🔎', label: function () { return T('ابحث عنها في الويب', 'Search the web'); }, run: function (i) { if (need(i)) window.open(X.search(txt(i)), '_blank', 'noopener'); } });
+  A.push({ icon: '📄', label: function () { return T('احفظها ملف نصي', 'Save as .txt file'); }, run: function (i) { if (!need(i)) return; MX.download(new Blob([txt(i)], { type: 'text/plain;charset=utf-8' }), 'message.txt'); } });
+  A.push({ icon: '🔢', label: function () { return T('بدّل الأرقام ١٢٣ ⇄ 123 وانسخ', 'Swap digits ١٢٣ ⇄ 123 and copy'); }, run: function (i) { if (need(i)) copy(X.digits(txt(i))); } });
+  A.push({ icon: '⌨️', label: function () { return T('صلّح لغة الكيبورد وانسخ', 'Fix keyboard layout and copy'); }, run: function (i) { if (!need(i)) return; var t = txt(i), to = /[\u0600-\u06FF]/.test(t) ? 'en' : 'ar'; copy(MX.layoutFix(t, to)); } });
+  A.push({ icon: '📆', label: function () { return T('ضيفها كحدث في التقويم (ICS)', 'Add to calendar (ICS)'); }, run: function (i) { var t = txt(i) || MX.chatName(); var d = new Date(Date.now() + 3600e3); d.setMinutes(0, 0, 0); var iso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    var ti = h('input', { class: 'mx-in', value: t.slice(0, 80), style: 'width:100%' }), dt = h('input', { class: 'mx-in', type: 'datetime-local', value: iso, style: 'width:100%' }), du = h('input', { class: 'mx-in', type: 'number', value: 60, style: 'width:100%' });
+    MX.modal(T('حدث تقويم', 'Calendar event'), h('div', { class: 'mx-card-b' }, h('label', { class: 'mx-lbl' }, T('العنوان', 'Title'), ti), h('label', { class: 'mx-lbl' }, T('الوقت', 'When'), dt), h('label', { class: 'mx-lbl' }, T('المدة بالدقايق', 'Minutes'), du),
+      h('div', { class: 'mx-row' }, MX.btn(T('نزّل ملف ICS', 'Download ICS'), function () { var s = new Date(dt.value); if (isNaN(s)) return MX.toast(T('اختار وقت', 'Pick a time')); MX.download(new Blob([X.ics(ti.value || 'Event', s, Math.max(1, +du.value || 60))], { type: 'text/calendar' }), 'event.ics'); }, 'pri')))); } });
+  ['codes', 'wa', 'search', 'digits', 'ics', 'translate'].forEach(function () {});
+  MX.feature('msg-otp', 'نسخ كود التحقق (OTP) من الرسالة بضغطة', 'Copy a verification code (OTP) from a message in one tap');
+  MX.feature('msg-translate', 'ترجمة الرسالة جوا التطبيق عربي/إنجليزي مع إدراج الترجمة في الرد', 'In-app message translation AR/EN with insert-into-reply');
+  MX.feature('msg-wa', 'مشاركة الرسالة على واتساب', 'Share a message to WhatsApp');
+  MX.feature('msg-search', 'البحث عن نص الرسالة في الويب', 'Search the web for a message text');
+  MX.feature('msg-txt', 'حفظ الرسالة كملف نصي', 'Save a message as a .txt file');
+  MX.feature('msg-digits', 'تبديل الأرقام العربي والإنجليزي في الرسالة ونسخها', 'Swap Arabic/English digits in a message and copy');
+  MX.feature('msg-layout', 'تصليح لغة الكيبورد لرسالة واتكتبت غلط ونسخها', 'Fix a wrongly typed keyboard layout and copy');
+  MX.feature('msg-ics', 'تحويل الرسالة لحدث تقويم (ملف ICS) بوقت ومدة', 'Turn a message into a calendar event (ICS file) with time and duration');
+});
