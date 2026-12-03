@@ -5810,4 +5810,270 @@ window.__mx && window.__mx.module('text2', function (MX) {
   MX.feature('emojistats', 'بيعد الإيموجي في أي نص ويطلع الأكثر استخداما', 'Counts emoji in any text and ranks the most used');
   MX.addTool({ id: 'repeatx', group: 'fun', icon: '🔁', ar: 'مكرر النصوص', en: 'Text repeater', run: repeatUi });
 MX.feature('repeatx', 'بيكرر أي نص لحد ٥٠ مرة بأمان', 'Repeats any text up to 50 times safely');
+});/* batch 30: password meter, case converter, url codec, base64, html entities, json formatter, text diff, lorem generator, random picker, stopwatch, countdown, data-unit converter */
+window.__mx && window.__mx.module('batch30', function (MX) {
+  var h = MX.h, T = MX.T;
+
+  /* ---------- password strength meter ---------- */
+  function pwScore(p) {
+    var s = 0;
+    if (p.length >= 8) s++; if (p.length >= 12) s++; if (p.length >= 16) s++;
+    if (/[a-z]/.test(p) && /[A-Z]/.test(p)) s++;
+    if (/\d/.test(p)) s++;
+    if (/[^a-zA-Z0-9]/.test(p)) s++;
+    if (/(.)\1{2,}/.test(p)) s--;
+    if (/^(password|123456|qwerty)/i.test(p)) s = 0;
+    return Math.max(0, Math.min(6, s));
+  }
+  function pwUi() {
+    var inp = h('input', { class: 'mx-in', type: 'text', placeholder: '••••••••', dir: 'ltr' });
+    var bar = h('div', { style: 'height:10px;border-radius:6px;background:#444;transition:all .2s;width:0%' });
+    var lbl = h('div', { class: 'mx-lbl' }, '—');
+    function go() {
+      var s = pwScore(inp.value);
+      var names = [['ضعيفة جدا', 'Very weak'], ['ضعيفة', 'Weak'], ['ضعيفة', 'Weak'], ['وسط', 'Fair'], ['كويسة', 'Good'], ['قوية', 'Strong'], ['قوية جدا', 'Very strong']];
+      var cols = ['#e74c3c', '#e74c3c', '#e67e22', '#f1c40f', '#2ecc71', '#2ecc71', '#27ae60'];
+      bar.style.width = (inp.value ? (s + 1) / 7 * 100 : 0) + '%';
+      bar.style.background = cols[s];
+      lbl.textContent = inp.value ? T(names[s][0], names[s][1]) + ' · ' + inp.value.length : '—';
+    }
+    inp.addEventListener('input', go);
+    MX.modal(T('قوة الباسورد 🔐', 'Password strength 🔐'), h('div', { class: 'mx-col' }, inp, bar, lbl));
+  }
+  MX.addTool({ id: 'passmeter', group: 'tools', icon: '🔐', ar: 'مقياس قوة الباسورد', en: 'Password strength meter', run: pwUi });
+  MX.feature('passmeter', 'بيقيس قوة أي باسورد: الطول والتنويع والتكرار', 'Measures password strength: length, variety and repetition');
+
+  /* ---------- case converter ---------- */
+  function caseUi() {
+    var inp = h('textarea', { class: 'mx-in', rows: '3', dir: 'auto' });
+    var out = h('div', { class: 'mx-col', style: 'gap:6px' });
+    var modes = [
+      ['UPPER', function (s) { return s.toUpperCase(); }],
+      ['lower', function (s) { return s.toLowerCase(); }],
+      ['Title', function (s) { return s.replace(/\w\S*/g, function (w) { return w[0].toUpperCase() + w.slice(1).toLowerCase(); }); }],
+      ['camelCase', function (s) { return s.toLowerCase().replace(/[^a-zA-Z0-9]+(.)/g, function (m, c) { return c.toUpperCase(); }); }],
+      ['snake_case', function (s) { return s.trim().toLowerCase().replace(/[^a-zA-Z0-9]+/g, '_'); }],
+      ['kebab-case', function (s) { return s.trim().toLowerCase().replace(/[^a-zA-Z0-9]+/g, '-'); }],
+      ['aLtErNaTe', function (s) { var r = '', u = false; for (var i = 0; i < s.length; i++) { var c = s[i]; if (/[a-zA-Z]/.test(c)) { r += u ? c.toUpperCase() : c.toLowerCase(); u = !u; } else r += c; } return r; }]
+    ];
+    function go() {
+      out.innerHTML = '';
+      var v = inp.value;
+      if (!v.trim()) return;
+      modes.forEach(function (m) {
+        out.appendChild(h('button', { type: 'button', class: 'mx-b sm', style: 'text-align:start;direction:ltr', onclick: function () { MX.insert(m[1](v)); MX.toast(T('اتنسخ للرسالة', 'Copied to message')); } }, m[0] + ': ' + m[1](v)));
+      });
+    }
+    inp.addEventListener('input', go);
+    MX.modal(T('تحويل حالة الحروف 🔠', 'Case converter 🔠'), h('div', { class: 'mx-col' }, inp, out));
+  }
+  MX.addTool({ id: 'textcase', group: 'text', icon: '🔠', ar: 'محول حالة الحروف', en: 'Case converter', run: caseUi });
+  MX.feature('textcase', 'بيحول النص: كبير وصغير وعنوان وcamelCase وsnake_case', 'Converts text: UPPER, lower, Title, camelCase, snake_case and more');
+
+  /* ---------- url encode/decode ---------- */
+  function urlUi() {
+    var inp = h('textarea', { class: 'mx-in', rows: '3', dir: 'ltr', placeholder: 'https://example.com/?q=مرحبا' });
+    var out = h('div', { class: 'mx-out', style: 'direction:ltr;word-break:break-all' });
+    function mk(label, fn) {
+      return h('button', { type: 'button', class: 'mx-b sm', onclick: function () {
+        try { out.textContent = fn(inp.value); } catch (e) { out.textContent = T('مش صالح', 'Invalid input'); }
+      } }, label);
+    }
+    var copy = h('button', { type: 'button', class: 'mx-b sm', onclick: function () { MX.insert(out.textContent); MX.toast(T('اتنسخ للرسالة', 'Copied to message')); } }, T('نسخ للرسالة 📋', 'Copy to message 📋'));
+    MX.modal(T('ترميز الروابط 🔗', 'URL codec 🔗'), h('div', { class: 'mx-col' }, inp,
+      h('div', { class: 'mx-row', style: 'gap:6px;justify-content:center' }, mk(T('رمّز', 'Encode'), encodeURIComponent), mk(T('فك الترميز', 'Decode'), decodeURIComponent)),
+      out, copy));
+  }
+  MX.addTool({ id: 'urlenc', group: 'tools', icon: '🔗', ar: 'ترميز وفك ترميز الروابط', en: 'URL encode / decode', run: urlUi });
+  MX.feature('urlenc', 'بيشفر ويفك تشفير الروابط بنسبة المية URL encoding', 'Encodes and decodes URLs (percent-encoding)');
+
+  /* ---------- base64 ---------- */
+  function b64Ui() {
+    var inp = h('textarea', { class: 'mx-in', rows: '3', dir: 'ltr' });
+    var out = h('div', { class: 'mx-out', style: 'direction:ltr;word-break:break-all' });
+    function enc(s) { return btoa(unescape(encodeURIComponent(s))); }
+    function dec(s) { return decodeURIComponent(escape(atob(s.trim()))); }
+    function mk(label, fn) {
+      return h('button', { type: 'button', class: 'mx-b sm', onclick: function () {
+        try { out.textContent = fn(inp.value); } catch (e) { out.textContent = T('مش Base64 صالح', 'Not valid Base64'); }
+      } }, label);
+    }
+    var copy = h('button', { type: 'button', class: 'mx-b sm', onclick: function () { MX.insert(out.textContent); MX.toast(T('اتنسخ للرسالة', 'Copied to message')); } }, T('نسخ للرسالة 📋', 'Copy to message 📋'));
+    MX.modal(T('Base64 🧬', 'Base64 🧬'), h('div', { class: 'mx-col' }, inp,
+      h('div', { class: 'mx-row', style: 'gap:6px;justify-content:center' }, mk(T('رمّز', 'Encode'), enc), mk(T('فك الترميز', 'Decode'), dec)),
+      out, copy));
+  }
+  MX.addTool({ id: 'base64x', group: 'tools', icon: '🧬', ar: 'تشفير وفك Base64', en: 'Base64 encode / decode', run: b64Ui });
+  MX.feature('base64x', 'بيحول أي نص لـ Base64 ويرجعه تاني، عربي كمان', 'Encodes any text to Base64 and back, Arabic included');
+
+  /* ---------- html entities ---------- */
+  function htmlUi() {
+    var inp = h('textarea', { class: 'mx-in', rows: '3', dir: 'ltr' });
+    var out = h('div', { class: 'mx-out', style: 'direction:ltr;word-break:break-all' });
+    function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+    function un(s) { var d = document.createElement('textarea'); d.innerHTML = s; return d.value; }
+    function mk(label, fn) {
+      return h('button', { type: 'button', class: 'mx-b sm', onclick: function () { out.textContent = fn(inp.value); } }, label);
+    }
+    var copy = h('button', { type: 'button', class: 'mx-b sm', onclick: function () { MX.insert(out.textContent); MX.toast(T('اتنسخ للرسالة', 'Copied to message')); } }, T('نسخ للرسالة 📋', 'Copy to message 📋'));
+    MX.modal(T('رموز HTML 🏷', 'HTML entities 🏷'), h('div', { class: 'mx-col' }, inp,
+      h('div', { class: 'mx-row', style: 'gap:6px;justify-content:center' }, mk(T('هرّب <>', 'Escape <>'), esc), mk(T('ارجاع', 'Unescape'), un)),
+      out, copy));
+  }
+  MX.addTool({ id: 'htmlenc', group: 'tools', icon: '🏷', ar: 'ترميز رموز HTML', en: 'HTML entity escape', run: htmlUi });
+  MX.feature('htmlenc', 'بيحول < و > و & لرموز HTML آمنة ويرجعها', 'Escapes <, >, & into safe HTML entities and back');
+
+  /* ---------- json formatter ---------- */
+  function jsonUi() {
+    var inp = h('textarea', { class: 'mx-in', rows: '5', dir: 'ltr', placeholder: '{"a":1}' });
+    var out = h('pre', { class: 'mx-out', style: 'direction:ltr;max-height:30vh;overflow:auto' });
+    var stat = h('div', { class: 'mx-lbl' }, '—');
+    function fmt() {
+      try {
+        var o = JSON.parse(inp.value);
+        out.textContent = JSON.stringify(o, null, 2);
+        var k = 0; JSON.stringify(o, function (key, v) { k++; return v; });
+        stat.textContent = T('صالح ✅ عناصر: ', 'Valid ✅ keys: ') + k;
+      } catch (e) { out.textContent = ''; stat.textContent = T('غلط ❌ ', 'Invalid ❌ ') + e.message.slice(0, 80); }
+    }
+    var mini = h('button', { type: 'button', class: 'mx-b sm', onclick: function () { try { out.textContent = JSON.stringify(JSON.parse(inp.value)); } catch (e) {} } }, T('اضغطه', 'Minify'));
+    inp.addEventListener('input', fmt);
+    MX.modal(T('منسق JSON 🧾', 'JSON formatter 🧾'), h('div', { class: 'mx-col' }, inp, stat, out, mini));
+  }
+  MX.addTool({ id: 'jsonfmt', group: 'tools', icon: '🧾', ar: 'منسق ومدقق JSON', en: 'JSON formatter & validator', run: jsonUi });
+  MX.feature('jsonfmt', 'بينسق JSON ويقولك لو فيه غلط وفين', 'Formats JSON and tells you if and where it breaks');
+
+  /* ---------- line diff ---------- */
+  function diffUi() {
+    var a = h('textarea', { class: 'mx-in', rows: '4', dir: 'auto', placeholder: T('النص الأول', 'First text') });
+    var b = h('textarea', { class: 'mx-in', rows: '4', dir: 'auto', placeholder: T('النص التاني', 'Second text') });
+    var out = h('div', { class: 'mx-col', style: 'gap:2px;max-height:30vh;overflow:auto;direction:ltr' });
+    function go() {
+      out.innerHTML = '';
+      var la = a.value.split('\n'), lb = b.value.split('\n');
+      var n = Math.max(la.length, lb.length), same = 0, diffn = 0;
+      for (var i = 0; i < n; i++) {
+        var x = la[i], y = lb[i];
+        if (x === y) { same++; if (x !== undefined && x !== '') out.appendChild(h('div', { style: 'opacity:.6' }, '  ' + x)); }
+        else {
+          diffn++;
+          if (x !== undefined) out.appendChild(h('div', { style: 'background:rgba(231,76,60,.25)' }, '- ' + x));
+          if (y !== undefined) out.appendChild(h('div', { style: 'background:rgba(46,204,113,.25)' }, '+ ' + y));
+        }
+      }
+      out.appendChild(h('div', { class: 'mx-lbl' }, T('متطابق: ', 'Same: ') + same + T(' · مختلف: ', ' · changed: ') + diffn));
+    }
+    var btn = h('button', { type: 'button', class: 'mx-b', onclick: go }, T('قارن 🔍', 'Compare 🔍'));
+    MX.modal(T('مقارنة نصين 🔍', 'Compare two texts 🔍'), h('div', { class: 'mx-col' }, a, b, btn, out));
+  }
+  MX.addTool({ id: 'diffx', group: 'text', icon: '🔍', ar: 'مقارنة نصين سطر بسطر', en: 'Line-by-line text diff', run: diffUi });
+  MX.feature('diffx', 'بيقارن نصين سطر بسطر ويلون اللي اتشال واللي اتضاف', 'Compares two texts line by line, coloring removed and added lines');
+
+  /* ---------- lorem generator ---------- */
+  function loremUi() {
+    var AR = 'في عالم التقنية تتسارع الخطى وتحمل كل لحظة جديدا مدهشا يفتح آفاقا لم تكن في الحسبان ويمضي الناس نحو غد أجمل بأدوات أذكى وأحلام أكبر تلامس عنان السماء'.split(' ');
+    var EN = 'lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor incididunt ut labore et dolore magna aliqua enim ad minim veniam quis nostrud'.split(' ');
+    var n = h('input', { class: 'mx-in', type: 'number', value: '30', min: '5', max: '300', dir: 'ltr' });
+    var out = h('div', { class: 'mx-out', style: 'max-height:30vh;overflow:auto' });
+    function gen(words) {
+      var k = parseInt(n.value, 10) || 30, r = [];
+      for (var i = 0; i < k; i++) r.push(words[Math.floor(Math.random() * words.length)]);
+      var s = r.join(' ');
+      out.textContent = s[0].toUpperCase() + s.slice(1) + '.';
+    }
+    var b1 = h('button', { type: 'button', class: 'mx-b sm', onclick: function () { gen(AR); } }, T('عربي 🇪🇬', 'Arabic 🇪🇬'));
+    var b2 = h('button', { type: 'button', class: 'mx-b sm', onclick: function () { gen(EN); } }, 'English 🇬🇧');
+    var copy = h('button', { type: 'button', class: 'mx-b sm', onclick: function () { MX.insert(out.textContent); MX.toast(T('اتنسخ للرسالة', 'Copied to message')); } }, T('نسخ للرسالة 📋', 'Copy to message 📋'));
+    MX.modal(T('نص عشوائي 📄', 'Lorem generator 📄'), h('div', { class: 'mx-col' }, n,
+      h('div', { class: 'mx-row', style: 'gap:6px;justify-content:center' }, b1, b2), out, copy));
+  }
+  MX.addTool({ id: 'loremx', group: 'text', icon: '📄', ar: 'مولد نص عشوائي', en: 'Random text generator', run: loremUi });
+  MX.feature('loremx', 'بيولد نص حشو عربي أو إنجليزي بعدد كلمات تختاره', 'Generates Arabic or English filler text with your word count');
+
+  /* ---------- random picker ---------- */
+  function pickUi() {
+    var inp = h('textarea', { class: 'mx-in', rows: '5', dir: 'auto', placeholder: T('كل اختيار في سطر', 'One choice per line') });
+    var out = h('div', { style: 'font-size:22px;text-align:center;padding:8px' }, '🎲');
+    function go() {
+      var lines = inp.value.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+      if (!lines.length) { out.textContent = T('اكتب اختيارات الأول', 'Add choices first'); return; }
+      var i = 0, spins = 14;
+      var iv = setInterval(function () {
+        out.textContent = lines[Math.floor(Math.random() * lines.length)];
+        if (++i >= spins) clearInterval(iv);
+      }, 80);
+    }
+    var btn = h('button', { type: 'button', class: 'mx-b', onclick: go }, T('اختار عشوائي 🎲', 'Pick randomly 🎲'));
+    MX.modal(T('الاختيار العشوائي 🎲', 'Random picker 🎲'), h('div', { class: 'mx-col' }, inp, btn, out));
+  }
+  MX.addTool({ id: 'randpick', group: 'fun', icon: '🎲', ar: 'اختيار عشوائي من قائمة', en: 'Random picker from a list', run: pickUi });
+  MX.feature('randpick', 'بيختار عشوائي من قائمة تكتبها، بأنيميشن سريع', 'Picks randomly from your list with a quick spin animation');
+
+  /* ---------- stopwatch ---------- */
+  function swUi() {
+    var disp = h('div', { style: 'font-size:34px;text-align:center;direction:ltr;font-variant-numeric:tabular-nums' }, '00:00.0');
+    var t0 = 0, acc = 0, iv = null;
+    function fmt(ms) {
+      var m = Math.floor(ms / 60000), s = Math.floor(ms / 1000) % 60, d = Math.floor(ms / 100) % 10;
+      return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0') + '.' + d;
+    }
+    function tick() { disp.textContent = fmt(acc + (iv ? Date.now() - t0 : 0)); }
+    var bStart = h('button', { type: 'button', class: 'mx-b sm', onclick: function () {
+      if (iv) { clearInterval(iv); iv = null; acc += Date.now() - t0; bStart.textContent = T('كمل ▶', 'Resume ▶'); }
+      else { t0 = Date.now(); iv = setInterval(tick, 100); bStart.textContent = T('وقف ⏸', 'Pause ⏸'); }
+    } }, T('ابدأ ▶', 'Start ▶'));
+    var bReset = h('button', { type: 'button', class: 'mx-b sm', onclick: function () { clearInterval(iv); iv = null; acc = 0; disp.textContent = '00:00.0'; bStart.textContent = T('ابدأ ▶', 'Start ▶'); } }, T('صفر 🔄', 'Reset 🔄'));
+    MX.modal(T('ساعة إيقاف ⏱', 'Stopwatch ⏱'), h('div', { class: 'mx-col' }, disp,
+      h('div', { class: 'mx-row', style: 'gap:6px;justify-content:center' }, bStart, bReset)));
+  }
+  MX.addTool({ id: 'stopwatch', group: 'tools', icon: '⏱', ar: 'ساعة إيقاف', en: 'Stopwatch', run: swUi });
+  MX.feature('stopwatch', 'ساعة إيقاف بدقة عشر الثانية مع وقف واستكمال', 'Stopwatch with tenth-of-a-second precision, pause and resume');
+
+  /* ---------- countdown ---------- */
+  function cdUi() {
+    var n = h('input', { class: 'mx-in', type: 'number', value: '5', min: '1', max: '180', dir: 'ltr' });
+    var disp = h('div', { style: 'font-size:34px;text-align:center;direction:ltr;font-variant-numeric:tabular-nums' }, '--:--');
+    var iv = null, left = 0;
+    function fmt(s) { return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); }
+    var bStart = h('button', { type: 'button', class: 'mx-b', onclick: function () {
+      clearInterval(iv);
+      left = Math.max(1, parseInt(n.value, 10) || 5) * 60;
+      disp.textContent = fmt(left);
+      iv = setInterval(function () {
+        left--;
+        disp.textContent = fmt(Math.max(0, left));
+        if (left <= 0) { clearInterval(iv); disp.textContent = '🔔'; MX.toast(T('الوقت خلص! ⏰', 'Time is up! ⏰')); }
+      }, 1000);
+    } }, T('ابدأ العد ▶', 'Start ▶'));
+    var bStop = h('button', { type: 'button', class: 'mx-b sm', onclick: function () { clearInterval(iv); disp.textContent = '--:--'; } }, T('إلغاء ✖', 'Cancel ✖'));
+    MX.modal(T('عد تنازلي ⏳', 'Countdown ⏳'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-lbl' }, T('بالدقايق', 'In minutes')), n, disp,
+      h('div', { class: 'mx-row', style: 'gap:6px;justify-content:center' }, bStart, bStop)));
+  }
+  MX.addTool({ id: 'countdown', group: 'tools', icon: '⏳', ar: 'مؤقت عد تنازلي', en: 'Countdown timer', run: cdUi });
+  MX.feature('countdown', 'عد تنازلي بالدقايق بيرن لما يخلص', 'Countdown in minutes that rings when done');
+
+  /* ---------- data unit converter ---------- */
+  function dataUi() {
+    var UNITS = [['B', 1], ['KB', 1024], ['MB', 1048576], ['GB', 1073741824], ['TB', 1099511627776]];
+    var val = h('input', { class: 'mx-in', type: 'number', value: '1', dir: 'ltr' });
+    var from = h('select', { class: 'mx-in' }), to = h('select', { class: 'mx-in' });
+    UNITS.forEach(function (u, i) {
+      from.appendChild(h('option', { value: String(i) }, u[0]));
+      to.appendChild(h('option', { value: String(i), selected: i === 2 ? 'selected' : null }, u[0]));
+    });
+    var out = h('div', { style: 'font-size:22px;text-align:center;direction:ltr' }, '—');
+    function go() {
+      var v = parseFloat(val.value) || 0;
+      var bytes = v * UNITS[+from.value][1];
+      var r = bytes / UNITS[+to.value][1];
+      out.textContent = v + ' ' + UNITS[+from.value][0] + ' = ' + (Math.round(r * 10000) / 10000) + ' ' + UNITS[+to.value][0];
+    }
+    [val, from, to].forEach(function (e) { e.addEventListener('input', go); });
+    MX.modal(T('تحويل وحدات البيانات 💾', 'Data units 💾'), h('div', { class: 'mx-col' }, val,
+      h('div', { class: 'mx-row', style: 'gap:6px' }, from, h('span', null, '→'), to), out));
+    go();
+  }
+  MX.addTool({ id: 'dataconv', group: 'calc', icon: '💾', ar: 'تحويل وحدات البيانات', en: 'Data unit converter', run: dataUi });
+  MX.feature('dataconv', 'بيحول بين بايت وكيلو وميجا وجيجا وتيرا', 'Converts between B, KB, MB, GB and TB');
 });
