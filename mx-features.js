@@ -621,10 +621,19 @@ window.__mx && window.__mx.module('hub', function (MX) {
     var list = h('div', { class: 'mx-col' });
     function render() {
       list.replaceChildren(); var s = q.value.trim().toLowerCase();
+      var favs = MX.get('hub.favs', []);
+      function tile(t) {
+        var on = favs.indexOf(t.id) > -1;
+        return h('div', { class: 'mx-hubw' },
+          h('button', { type: 'button', class: 'mx-hubb', onclick: function () { m.close(); setTimeout(t.run, 30); } }, h('span', { class: 'mx-hi' }, t.icon), h('span', null, T(t.ar, t.en))),
+          h('button', { type: 'button', class: 'mx-fav' + (on ? ' on' : ''), 'aria-label': on ? T('شيل من المفضلة', 'Remove from favorites') : T('ضيف للمفضلة', 'Add to favorites'), onclick: function () { var f = MX.get('hub.favs', []); var i = f.indexOf(t.id); if (i > -1) f.splice(i, 1); else f.push(t.id); MX.set('hub.favs', f); render(); } }, on ? '★' : '☆'));
+      }
+      var fl = MX.tools.filter(function (t) { return favs.indexOf(t.id) > -1 && (!s || (t.ar + ' ' + t.en).toLowerCase().indexOf(s) > -1); });
+      if (fl.length) list.append(h('div', { class: 'mx-sec' }, '★ ' + T('المفضلة', 'Favorites')), h('div', { class: 'mx-hubg' }, fl.map(tile)));
       var GR = GROUPS(); Object.keys(GR).forEach(function (g) {
         var ts = MX.tools.filter(function (t) { return t.group === g && (!s || (t.ar + ' ' + t.en).toLowerCase().indexOf(s) > -1); });
         if (!ts.length) return;
-        list.append(h('div', { class: 'mx-sec' }, GR[g]), h('div', { class: 'mx-hubg' }, ts.map(function (t) { return h('button', { type: 'button', class: 'mx-hubb', onclick: function () { m.close(); setTimeout(t.run, 30); } }, h('span', { class: 'mx-hi' }, t.icon), h('span', null, T(t.ar, t.en))); })));
+        list.append(h('div', { class: 'mx-sec' }, GR[g]), h('div', { class: 'mx-hubg' }, ts.map(tile)));
       });
     }
     q.addEventListener('input', render); body.append(q, list, h('div', { class: 'mx-lbl' }, T('كل حاجة هنا بتتفتح بالزرار. الاختصارات (زي Ctrl+K) على الكمبيوتر بس، وليها بديل بالضغط.', 'Everything here opens with a button. Keyboard shortcuts (like Ctrl+K) are for computers only and always optional.')));
@@ -690,7 +699,7 @@ window.__mx && window.__mx.module('hub', function (MX) {
     '@media (pointer:coarse){.mx-dock{width:20px;height:56px;opacity:.55}}','.mx-dock:hover,.mx-dock:focus-visible{opacity:1;width:30px}',
     '.mx-hubg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:8px}@media (min-width:640px){.mx-hubg{grid-template-columns:repeat(3,minmax(0,1fr))}}',
     '.mx-hubb{min-height:54px;line-height:1.3;display:flex;align-items:center;gap:8px;background:var(--muted,#2a2926);color:inherit;border:1px solid var(--border,#444);border-radius:14px;padding:10px 12px;cursor:pointer;font-size:13px;font-family:inherit;text-align:start}',
-    '.mx-hubb:hover{border-color:var(--primary,#d4a84b)}.mx-hi{font-size:18px;flex:none}',
+    '.mx-hubw{position:relative;display:flex}.mx-hubw .mx-hubb{flex:1;min-width:0;padding-inline-end:30px}.mx-fav{position:absolute;top:50%;transform:translateY(-50%);inset-inline-end:6px;background:none;border:0;color:var(--muted-foreground,#999);font-size:16px;cursor:pointer;width:28px;height:28px;padding:0}.mx-fav.on{color:var(--primary,#d4a84b)}.mx-hubb:hover{border-color:var(--primary,#d4a84b)}.mx-hi{font-size:18px;flex:none}',
     '.mx-pl{display:flex;flex-direction:column;gap:2px;max-height:50dvh;overflow:auto}',
     '.mx-pi{display:flex;align-items:center;gap:10px;background:none;border:0;color:inherit;padding:9px 10px;border-radius:12px;cursor:pointer;font-size:14px;font-family:inherit;text-align:start}',
     '.mx-pi.on{background:var(--accent,#333)}',
@@ -1584,4 +1593,90 @@ window.__mx && window.__mx.module('actions', function (MX) {
   document.addEventListener('click', function (e) { if (!e.target.closest || !e.target.closest('.mx-sug')) hideSug(); });
   MX.addTool({ id: 'sug', group: 'emoji', icon: '💡', ar: 'اقتراح إيموجي وانت بتكتب (شغّل/وقّف)', en: 'Emoji suggestions while typing (on/off)', run: function () { var on = !MX.get('sug', true); MX.set('sug', on); if (!on) hideSug(); MX.toast(on ? T('الاقتراحات شغالة', 'Suggestions on') : T('الاقتراحات واقفة', 'Suggestions off')); } });
   MX.feature('sug', 'اقتراح إيموجي وانت بتكتب الكلمة (بالعربي والإنجليزي) وتضغط عشان تضيفه', 'Emoji suggestions while you type a word (Arabic and English), tap to add');
+});
+window.__mx && window.__mx.module('extra', function (MX) {
+  var h = MX.h, T = MX.T;
+  function copy(t) { try { navigator.clipboard.writeText(t).then(function () { MX.toast(T('اتنسخ', 'Copied')); }); } catch (e) { MX.toast(T('النسخ مش مدعوم', 'Copy not supported')); } }
+
+  /* ---------- links in this chat ---------- */
+  function links() {
+    var seen = {}, rows = [];
+    MX.$$('[role=log] ol > li[id^=message-]').forEach(function (li) {
+      var t = li.querySelector('.chat-message-text'); if (!t) return;
+      (t.textContent.match(/https?:\/\/[^\s]+/g) || []).forEach(function (u) { u = u.replace(/[)\].,،؟!]+$/, ''); if (!seen[u]) { seen[u] = 1; rows.push(u); } });
+    });
+    var body = h('div', { class: 'mx-card-b' }, h('div', { class: 'mx-lbl' }, T('الروابط في الرسايل المحمّلة (انزل لفوق لتحميل أكتر).', 'Links in the loaded messages (scroll up to load more).')));
+    if (!rows.length) body.append(h('div', null, T('مفيش روابط', 'No links found')));
+    rows.forEach(function (u) { var host = u; try { host = new URL(u).hostname; } catch (e) {} body.append(h('div', { class: 'mx-row', style: 'justify-content:space-between;border:1px solid var(--border,#444);border-radius:12px;padding:8px 10px;gap:8px' }, h('div', { style: 'min-width:0;flex:1;direction:ltr;text-align:start' }, h('b', null, host), h('div', { class: 'mx-lbl', style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, u)), h('a', { class: 'mx-b sm', href: u, target: '_blank', rel: 'noopener noreferrer' }, T('افتح', 'Open')), MX.btn(T('انسخ', 'Copy'), function () { copy(u); }, 'sm'))); });
+    if (rows.length) body.append(MX.btn(T('انسخ الكل', 'Copy all'), function () { copy(rows.join('\n')); }));
+    MX.modal(T('روابط المحادثة', 'Chat links') + ' (' + rows.length + ')', body);
+  }
+  MX.addTool({ id: 'links', group: 'chat', icon: '🔗', ar: 'كل الروابط في المحادثة', en: 'All links in this chat', run: links });
+  MX.feature('links', 'قايمة بكل الروابط اللي في المحادثة (فتح، نسخ، نسخ الكل)', 'List of every link in the chat (open, copy, copy all)');
+
+  /* ---------- private note per chat ---------- */
+  function chatNote() {
+    var name = MX.chatName(); if (!name) return MX.toast(T('افتح محادثة الأول', 'Open a chat first'));
+    var all = MX.get('chatnotes', {}), ta = h('textarea', { class: 'mx-in', rows: 7, placeholder: T('ملاحظة خاصة بيك عن المحادثة دي. محدش تاني بيشوفها.', 'A private note about this chat. Nobody else sees it.') }); ta.value = all[name] || '';
+    var m = MX.modal(T('ملاحظة خاصة: ', 'Private note: ') + name, h('div', { class: 'mx-card-b' }, ta, h('div', { class: 'mx-row' }, MX.btn(T('حفظ', 'Save'), function () { var a = MX.get('chatnotes', {}); if (ta.value.trim()) a[name] = ta.value; else delete a[name]; MX.set('chatnotes', a); MX.toast(T('اتحفظت', 'Saved')); m.close(); }, 'pri'), MX.btn(T('امسح', 'Delete'), function () { var a = MX.get('chatnotes', {}); delete a[name]; MX.set('chatnotes', a); m.close(); }))));
+  }
+  MX.addTool({ id: 'chatnote', group: 'chat', icon: '🗒️', ar: 'ملاحظة خاصة عن المحادثة', en: 'Private note about this chat', run: chatNote });
+  MX.feature('chatnote', 'ملاحظة خاصة لكل محادثة بتتحفظ على جهازك', 'A private note for each chat, saved on your device');
+
+  /* ---------- unit converter ---------- */
+  var U = {
+    len: [T('الطول', 'Length'), { m: 1, km: 1000, cm: .01, mm: .001, mile: 1609.344, yard: .9144, ft: .3048, inch: .0254 }],
+    mass: [T('الوزن', 'Weight'), { kg: 1, g: .001, mg: 1e-6, ton: 1000, lb: .45359237, oz: .028349523125 }],
+    vol: [T('الحجم', 'Volume'), { L: 1, mL: .001, 'm³': 1000, gal: 3.785411784, cup: .2365882365, 'fl oz': .0295735295625 }],
+    area: [T('المساحة', 'Area'), { 'm²': 1, 'km²': 1e6, 'ha': 1e4, 'فدان': 4200.83, 'ft²': .09290304, 'acre': 4046.8564224 }],
+    data: [T('البيانات', 'Data'), { B: 1, KB: 1024, MB: 1048576, GB: 1073741824, TB: 1099511627776 }],
+    time: [T('الوقت', 'Time'), { s: 1, min: 60, h: 3600, day: 86400, week: 604800 }],
+    temp: [T('الحرارة', 'Temperature'), { '°C': 1, '°F': 1, K: 1 }]
+  };
+  function conv(cat, v, a, b) {
+    if (cat === 'temp') { var c = a === '°C' ? v : a === '°F' ? (v - 32) * 5 / 9 : v - 273.15; return b === '°C' ? c : b === '°F' ? c * 9 / 5 + 32 : c + 273.15; }
+    var t = U[cat][1]; return v * t[a] / t[b];
+  }
+  MX.convert = conv;
+  function converter() {
+    var cat = 'len', sel = h('select', { class: 'mx-in' }, Object.keys(U).map(function (k) { return h('option', { value: k }, U[k][0]); }));
+    var val = h('input', { class: 'mx-in', type: 'number', value: 1, style: 'width:110px' }), fa = h('select', { class: 'mx-in' }), fb = h('select', { class: 'mx-in' }), out = h('div', { style: 'font-size:22px;text-align:center;direction:ltr;word-break:break-all' });
+    function fill() { cat = sel.value; var k = Object.keys(U[cat][1]); [fa, fb].forEach(function (s, i) { s.replaceChildren.apply(s, k.map(function (x) { return h('option', { value: x }, x); })); s.value = k[i === 0 ? 0 : Math.min(1, k.length - 1)]; }); upd(); }
+    function upd() { var r = conv(cat, +val.value, fa.value, fb.value); out.textContent = isFinite(r) ? (+val.value) + ' ' + fa.value + ' = ' + (Math.round(r * 1e6) / 1e6) + ' ' + fb.value : '—'; }
+    [sel, fa, fb].forEach(function (e) { e.onchange = e === sel ? fill : upd; }); val.oninput = upd;
+    MX.modal(T('محوّل الوحدات', 'Unit converter'), h('div', { class: 'mx-card-b' }, sel, h('div', { class: 'mx-row' }, val, fa, h('span', null, '→'), fb), out, MX.btn(T('حط النتيجة في الرسالة', 'Put result in message'), function () { MX.insert(out.textContent); }, 'pri'))); fill();
+  }
+  MX.addTool({ id: 'units', group: 'tools', icon: '📐', ar: 'محوّل الوحدات (طول، وزن، حرارة، فدان…)', en: 'Unit converter', run: converter });
+  MX.feature('units', 'محوّل وحدات: طول، وزن، حجم، مساحة (بالفدان)، بيانات، وقت، حرارة', 'Unit converter: length, weight, volume, area (incl. feddan), data, time, temperature');
+
+  /* ---------- world clock ---------- */
+  var ZONES = [['Africa/Cairo', T('القاهرة', 'Cairo')], ['Asia/Riyadh', T('الرياض', 'Riyadh')], ['Asia/Dubai', T('دبي', 'Dubai')], ['Europe/London', T('لندن', 'London')], ['Europe/Paris', T('باريس', 'Paris')], ['America/New_York', T('نيويورك', 'New York')], ['America/Los_Angeles', T('لوس أنجلوس', 'Los Angeles')], ['Asia/Tokyo', T('طوكيو', 'Tokyo')], ['Australia/Sydney', T('سيدني', 'Sydney')]];
+  function zoneTxt(z, d) { return new Intl.DateTimeFormat('en-GB', { timeZone: z, hour: '2-digit', minute: '2-digit', weekday: 'short' }).format(d); }
+  function clock() {
+    var when = h('input', { class: 'mx-in', type: 'datetime-local' }), box = h('div', { class: 'mx-grid' });
+    function paint() { var d = when.value ? new Date(when.value) : new Date(); box.replaceChildren.apply(box, ZONES.map(function (z) { var t = zoneTxt(z[0], d); return h('div', { class: 'mx-row', style: 'justify-content:space-between;padding:6px 10px;border:1px solid var(--border,#444);border-radius:12px' }, h('span', null, z[1]), h('b', { style: 'direction:ltr' }, t), MX.btn(T('أدخل', 'Insert'), function () { MX.insert(z[1] + ' ' + t); }, 'sm')); })); }
+    when.onchange = paint; paint();
+    MX.modal(T('ساعة العالم', 'World clock'), h('div', { class: 'mx-card-b' }, h('div', { class: 'mx-lbl' }, T('اختار وقت من عندك (بتوقيتك) وشوف بيساوي كام في المدن التانية.', 'Pick a time in your timezone to see it in other cities.')), when, box));
+  }
+  MX.addTool({ id: 'clock', group: 'tools', icon: '🌍', ar: 'ساعة العالم وتحويل الوقت', en: 'World clock & time converter', run: clock });
+  MX.feature('clock', 'ساعة العالم: 9 مدن مع تحويل أي وقت بتوقيتك', 'World clock: 9 cities with time conversion from your timezone');
+
+  /* ---------- password generator ---------- */
+  function passgen() {
+    var len = h('input', { type: 'range', min: 8, max: 48, value: 16, style: 'flex:1' }), lv = h('b', null, '16'), out = h('div', { class: 'mx-in', style: 'direction:ltr;word-break:break-all;font-family:monospace;font-size:15px;min-height:42px' });
+    var opt = { u: true, l: true, n: true, s: true }, ck = {};
+    function gen() {
+      var sets = { u: 'ABCDEFGHJKLMNPQRSTUVWXYZ', l: 'abcdefghijkmnopqrstuvwxyz', n: '23456789', s: '!@#$%^&*-_+=?' }, pool = '', req = [];
+      Object.keys(sets).forEach(function (k) { if (ck[k].checked) { pool += sets[k]; req.push(sets[k]); } }); if (!pool) { out.textContent = '—'; return; }
+      var n = +len.value, a = new Uint32Array(n + req.length), r = []; crypto.getRandomValues(a);
+      for (var i = 0; i < n; i++) r.push(pool[a[i] % pool.length]);
+      req.forEach(function (s, j) { r[a[n + j] % n] = s[a[j] % s.length]; });
+      out.textContent = r.join(''); lv.textContent = n;
+    }
+    var chk = h('div', { class: 'mx-row' }, [['u', 'A-Z'], ['l', 'a-z'], ['n', '0-9'], ['s', '!@#']].map(function (x) { var c = h('input', { type: 'checkbox', checked: true, onchange: gen }); ck[x[0]] = c; return h('label', { class: 'mx-row' }, c, x[1]); }));
+    len.oninput = gen;
+    MX.modal(T('مولّد كلمات سر', 'Password generator'), h('div', { class: 'mx-card-b' }, h('div', { class: 'mx-row' }, h('span', null, T('الطول', 'Length')), len, lv), chk, out, h('div', { class: 'mx-row' }, MX.btn(T('جدّد', 'Regenerate'), gen), MX.btn(T('انسخ', 'Copy'), function () { copy(out.textContent); }, 'pri')), h('div', { class: 'mx-lbl' }, T('بتتولّد على جهازك ومبتتبعتش لأي مكان. متحطهاش في رسالة.', 'Generated on your device, never sent anywhere. Do not put it in a message.')))); gen();
+  }
+  MX.addTool({ id: 'passgen', group: 'privacy', icon: '🔑', ar: 'مولّد كلمات سر قوية', en: 'Strong password generator', run: passgen });
+  MX.feature('passgen', 'مولّد كلمات سر عشوائية آمنة (8 لـ 48 حرف) على جهازك', 'Secure random password generator (8 to 48 chars), on-device');
 });
