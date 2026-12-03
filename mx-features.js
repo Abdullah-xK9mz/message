@@ -4237,3 +4237,118 @@ window.__mx && window.__mx.module('edu', function (MX) {
   MX.addTool({ id: 'studyplan', group: 'prod', icon: '📚', ar: 'خطة مذاكرة حتى الامتحان', en: 'Study plan until exam', run: spUi });
   MX.feature('studyplan', 'خطة مذاكرة بتوزع الجلسات على الأيام الباقية للامتحان مع تعليم المنجز', 'Study plan that spreads sessions over the days until the exam with checkmarks');
 });
+/* link cleaner, message splitter, phone tools, text diff */
+window.__mx && window.__mx.module('utils2', function (MX) {
+  var h = MX.h, T = MX.T;
+  var U = MX.utils2 = {};
+
+  /* ---------- link cleaner ---------- */
+  var junk = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content', 'fbclid', 'gclid', 'igshid', 'mc_cid', 'mc_eid', 'ref', 'si', 'spm', 'sc_src', 'feature'];
+  U.cleanLink = function (url) {
+    try {
+      var u = new URL(url.trim());
+      junk.forEach(function (k) { u.searchParams.delete(k); });
+      var s = u.toString();
+      if (s.endsWith('?')) s = s.slice(0, -1);
+      return s;
+    } catch (e) { return null; }
+  };
+  function cleanUi() {
+    var inp = h('input', { class: 'mx-in', placeholder: 'https://…?utm_source=…' });
+    var out = h('div', { class: 'mx-lbl', style: 'word-break:break-all;text-align:center;min-height:24px' });
+    MX.modal(T('منظف اللينكات 🧼', 'Link cleaner 🧼'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-lbl' }, T('بيشيل روابط التتبع (utm وfbclid وغيرهم) من أي لينك', 'Strips trackers (utm, fbclid, etc.) from any link')),
+      inp, out,
+      h('div', { class: 'mx-row', style: 'gap:6px' },
+        h('button', { type: 'button', class: 'mx-b', style: 'flex:1', onclick: function () {
+          var c = U.cleanLink(inp.value);
+          out.textContent = c == null ? T('لينك مش صالح', 'Invalid link') : c;
+        } }, T('نظف', 'Clean')),
+        h('button', { type: 'button', class: 'mx-b', style: 'flex:1', onclick: function () {
+          var c = U.cleanLink(inp.value);
+          if (c) { MX.insert(c); MX.toast(T('اتنسخ للرسالة', 'Copied to message')); }
+        } }, T('نظف وابعت', 'Clean & send')))));
+  }
+  MX.addTool({ id: 'linkclean', group: 'tools', icon: '🧼', ar: 'منظف اللينكات من التتبع', en: 'Link tracker cleaner', run: cleanUi });
+  MX.feature('linkclean', 'بيشيل روابط التتبع من اللينكات قبل ما تبعتها', 'Strips tracking parameters from links before you share them');
+
+  /* ---------- message splitter ---------- */
+  U.splitMsg = function (text, max) {
+    max = max || 1000;
+    var words = String(text).split(/\s+/), parts = [], cur = '';
+    words.forEach(function (w) {
+      if ((cur + ' ' + w).trim().length > max && cur) { parts.push(cur); cur = w; }
+      else cur = (cur ? cur + ' ' : '') + w;
+      while (cur.length > max) { parts.push(cur.slice(0, max)); cur = cur.slice(max); }
+    });
+    if (cur) parts.push(cur);
+    return parts.map(function (p, i) { return '(' + (i + 1) + '/' + parts.length + ')\n' + p; });
+  };
+  function splitUi() {
+    var ta = h('textarea', { class: 'mx-in', rows: '5', style: 'width:100%', placeholder: T('الصق الرسالة الطويلة…', 'Paste the long message…') });
+    var max = h('input', { class: 'mx-in', type: 'number', value: '1000', style: 'width:90px' });
+    var out = h('div', { class: 'mx-col', style: 'gap:6px;max-height:34vh;overflow:auto' });
+    MX.modal(T('قسم الرسالة الطويلة ✂️', 'Split long message ✂️'), h('div', { class: 'mx-col' },
+      ta,
+      h('div', { class: 'mx-row', style: 'justify-content:center;gap:6px' }, max,
+        h('button', { type: 'button', class: 'mx-b', onclick: function () {
+          out.innerHTML = '';
+          if (!ta.value.trim()) return;
+          U.splitMsg(ta.value, +max.value || 1000).forEach(function (p) {
+            out.appendChild(h('button', { type: 'button', class: 'mx-b sm', style: 'text-align:start;white-space:pre-wrap', onclick: function () { MX.insert(p); MX.toast(T('الجزء اتنسخ للرسالة', 'Part copied to message')); } }, p));
+          });
+        } }, T('قسّم', 'Split'))),
+      h('div', { class: 'mx-lbl', style: 'text-align:center' }, T('اضغط أي جزء يتنسخ للرسالة', 'Tap a part to copy it to the message')), out));
+  }
+  MX.addTool({ id: 'splitmsg', group: 'chat', icon: '✂️', ar: 'قسم الرسالة الطويلة لأجزاء', en: 'Split long message into parts', run: splitUi });
+  MX.feature('splitmsg', 'بتقسم الرسالة الطويلة أجزاء مرقمة (1/3) جاهزة تتبعت جزء جزء', 'Splits long messages into numbered parts (1/3) ready to send');
+
+  /* ---------- phone tools ---------- */
+  U.fmtPhone = function (raw) {
+    var d = String(raw).replace(/\D/g, '');
+    if (d.indexOf('0020') === 0) d = d.slice(4);
+    else if (d.indexOf('20') === 0 && d.length > 10) d = d.slice(2);
+    if (d.length === 10 && d[0] === '1') d = '0' + d;
+    if (!/^01[0-9]{9}$/.test(d)) return null;
+    return { local: d, intl: '+20' + d.slice(1), wa: 'https://wa.me/20' + d.slice(1) };
+  };
+  function phoneUi() {
+    var inp = h('input', { class: 'mx-in', inputmode: 'tel', placeholder: '01xxxxxxxxx' });
+    var out = h('div', { class: 'mx-col', style: 'gap:6px' });
+    MX.modal(T('أدوات رقم الموبايل 📞', 'Phone tools 📞'), h('div', { class: 'mx-col' },
+      inp, out,
+      h('button', { type: 'button', class: 'mx-b', onclick: function () {
+        out.innerHTML = '';
+        var f = U.fmtPhone(inp.value);
+        if (!f) { out.appendChild(h('div', { class: 'mx-lbl', style: 'text-align:center' }, T('رقم مصري مش صحيح (لازم 01 و11 رقم)', 'Invalid Egyptian number (01 + 11 digits)'))); return; }
+        [[T('بالكود الدولي: ', 'International: ') + f.intl, f.intl], [T('لينك محادثة مباشر: ', 'Direct chat link: '), f.wa]].forEach(function (x) {
+          out.appendChild(h('button', { type: 'button', class: 'mx-b sm', style: 'text-align:start;word-break:break-all', onclick: function () { MX.insert(x[1]); MX.toast(T('اتنسخ للرسالة', 'Copied to message')); } }, x[0]));
+        });
+      } }, T('حوّل', 'Convert'))));
+  }
+  MX.addTool({ id: 'phonetools', group: 'tools', icon: '📞', ar: 'تحويل أرقام ولينك محادثة', en: 'Phone formatter & chat link', run: phoneUi });
+  MX.feature('phonetools', 'بيحول الرقم المصري للصيغة الدولية وبيعمل لينك محادثة مباشر', 'Formats Egyptian numbers internationally and makes a direct chat link');
+
+  /* ---------- text diff ---------- */
+  U.diff = function (a, b) {
+    var al = String(a).split('\n'), bl = String(b).split('\n');
+    var removed = al.filter(function (l) { return bl.indexOf(l) === -1; });
+    var added = bl.filter(function (l) { return al.indexOf(l) === -1; });
+    return { removed: removed, added: added, same: al.length - removed.length === bl.length - added.length && !removed.length && !added.length };
+  };
+  function diffUi() {
+    var a = h('textarea', { class: 'mx-in', rows: '4', placeholder: T('النص الأول', 'First text'), style: 'width:100%' });
+    var b = h('textarea', { class: 'mx-in', rows: '4', placeholder: T('النص التاني', 'Second text'), style: 'width:100%' });
+    var out = h('div', { class: 'mx-col', style: 'gap:3px;max-height:30vh;overflow:auto' });
+    MX.modal(T('قارن نصين 🔍', 'Compare two texts 🔍'), h('div', { class: 'mx-col' }, a, b,
+      h('button', { type: 'button', class: 'mx-b', onclick: function () {
+        out.innerHTML = '';
+        var d = U.diff(a.value, b.value);
+        if (d.same) { out.appendChild(h('div', { class: 'mx-lbl', style: 'text-align:center' }, T('النصين متماثلين ✅', 'Identical ✅'))); return; }
+        d.removed.forEach(function (l) { out.appendChild(h('div', { style: 'color:#e74c3c;word-break:break-word' }, '− ' + l)); });
+        d.added.forEach(function (l) { out.appendChild(h('div', { style: 'color:#27ae60;word-break:break-word' }, '+ ' + l)); });
+      } }, T('قارن', 'Compare')), out));
+  }
+  MX.addTool({ id: 'diff', group: 'tools', icon: '🔍', ar: 'قارن نصين وشوف الفرق', en: 'Compare two texts', run: diffUi });
+  MX.feature('diff', 'مقارنة نصين سطر بسطر: اللي اتمسح أحمر واللي اتضاف أخضر', 'Line-by-line text compare: removed in red, added in green');
+});
