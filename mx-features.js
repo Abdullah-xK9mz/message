@@ -115,7 +115,7 @@
     '@media (pointer:coarse){.mx-b{min-height:40px}.mx-b.sm{min-height:34px}.mx-x{min-width:40px;min-height:40px}.mx-in{min-height:42px;font-size:16px}}',
     '.mx-card-b>*{flex-shrink:0}',
     '.mx-et{padding:3px;scrollbar-width:none}.mx-et::-webkit-scrollbar{display:none}.mx-et .mx-b{flex:none;white-space:nowrap}',
-    '.mx-b{white-space:nowrap}','.mx-et.mx-wrap{flex-wrap:wrap;overflow:visible}'
+    '.mx-b{white-space:nowrap}','.mx-card .mx-del{width:28px;height:28px;font-size:13px;display:flex;align-items:center;justify-content:center;padding:0}','@media (pointer:coarse){.mx-card .mx-del{width:34px;height:34px}}','.mx-card input[type=color]{height:34px;min-width:44px}','.mx-et.mx-wrap{flex-wrap:wrap;overflow:visible}'
   ].join('\n'));
 
   /* ---- feature registry shown in "what's new" ---- */
