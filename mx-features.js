@@ -3296,3 +3296,221 @@ window.__mx && window.__mx.module('life2', function (MX) {
   MX.addTool({ id: 'timetable', group: 'prod', icon: '🗓', ar: 'جدول أسبوعي (حصص/مذاكرة)', en: 'Weekly timetable', run: ttUi });
   MX.feature('timetable', 'جدول أسبوعي ٧ أيام × ٦ خانات بيتحفظ تلقائي، مناسب للحصص والمذاكرة', 'Weekly 7-day × 6-slot timetable that saves automatically');
 });
+/* party games: chess clock, score keeper, truth or dare, would you rather, trivia, hangman */
+window.__mx && window.__mx.module('party', function (MX) {
+  var h = MX.h, T = MX.T;
+  var P = MX.party = {};
+
+  /* ---------- chess clock ---------- */
+  var cc = P.cc = {
+    s: null,
+    start: function (mins) {
+      cc.stop();
+      cc.s = { t: [mins * 60, mins * 60], turn: -1, last: 0, iv: 0 };
+      return cc.s;
+    },
+    tap: function (side) {
+      var s = cc.s; if (!s) return null;
+      if (s.turn === -1) { s.turn = 1 - side; s.last = Date.now(); }
+      else if (s.turn === side) { s.turn = 1 - side; s.last = Date.now(); }
+      if (!s.iv) s.iv = setInterval(cc.tick, 250);
+      return s.turn;
+    },
+    tick: function () {
+      var s = cc.s; if (!s || s.turn === -1) return;
+      var now = Date.now(), dt = (now - s.last) / 1000; s.last = now;
+      s.t[s.turn] = Math.max(0, s.t[s.turn] - dt);
+      if (s.t[s.turn] === 0) { cc.stop(); s.dead = s.turn; }
+      if (cc.ontick) cc.ontick();
+    },
+    stop: function () { if (cc.s && cc.s.iv) clearInterval(cc.s.iv); if (cc.s) cc.s.iv = 0; },
+    fmt: function (sec) { var m = Math.floor(sec / 60), x = Math.floor(sec % 60); return m + ':' + (x < 10 ? '0' : '') + x; }
+  };
+  function ccUi() {
+    cc.start(5);
+    var btns = [0, 1].map(function (side) {
+      return h('button', { type: 'button', class: 'mx-b', style: 'height:90px;font-size:30px;font-weight:800;flex:1', onclick: function () { cc.tap(side); paint(); } });
+    });
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center' }, T('اضغط ساعتك بعد نقلتك (٥ دقايق لكل واحد)', 'Tap your clock after your move (5 min each)'));
+    function paint() {
+      var s = cc.s;
+      btns.forEach(function (b, i) {
+        b.textContent = cc.fmt(s.t[i]);
+        b.style.background = s.dead === i ? '#c0392b' : s.turn === i ? '#27ae60' : 'var(--border,#444)';
+        b.style.color = s.turn === i || s.dead === i ? '#fff' : 'inherit';
+      });
+      if (s.dead != null) st.textContent = T('انتهى الوقت! ⏰', 'Time out! ⏰');
+    }
+    cc.ontick = paint;
+    var mins = h('input', { class: 'mx-in', type: 'number', value: '5', style: 'width:70px' });
+    MX.modal(T('ساعة الشطرنج', 'Chess clock'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-row', style: 'gap:8px' }, btns), st,
+      h('div', { class: 'mx-row', style: 'justify-content:center;gap:6px' }, mins,
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () { cc.start(+mins.value || 5); paint(); } }, T('إعادة', 'Reset')))));
+    paint();
+  }
+  MX.addTool({ id: 'chessclock', group: 'tools', icon: '⏲', ar: 'ساعة شطرنج للعب الوش لوش', en: 'Chess clock for face-to-face games', run: ccUi });
+  MX.feature('chessclock', 'ساعة شطرنج بلمسة واحدة للعب الوش لوش، بدقايق قابلة للتعديل', 'One-tap chess clock for face-to-face play with adjustable minutes');
+
+  /* ---------- score keeper ---------- */
+  var sk = P.sk = {
+    s: null,
+    start: function (a, b) { sk.s = { names: [a || T('إحنا', 'Us'), b || T('هما', 'Them')], pts: [0, 0] }; return sk.s; },
+    add: function (side, n) { if (!sk.s) sk.start(); sk.s.pts[side] = Math.max(0, sk.s.pts[side] + n); return sk.s.pts[side]; }
+  };
+  function skUi() {
+    if (!sk.s) sk.start();
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center;font-size:15px' });
+    function render() {
+      body.innerHTML = '';
+      var s = sk.s;
+      s.names.forEach(function (nm, i) {
+        body.appendChild(h('div', { class: 'mx-row', style: 'justify-content:space-between;align-items:center' },
+          h('b', { style: 'font-size:17px;flex:1' }, nm),
+          h('span', { style: 'display:flex;gap:6px;align-items:center' },
+            h('button', { type: 'button', class: 'mx-b', style: 'width:44px', onclick: function () { sk.add(i, -1); render(); } }, '−'),
+            h('b', { style: 'font-size:26px;min-width:44px;text-align:center' }, String(s.pts[i])),
+            h('button', { type: 'button', class: 'mx-b', style: 'width:44px', onclick: function () { sk.add(i, 1); render(); } }, '+'))));
+      });
+      var na = h('input', { class: 'mx-in', value: s.names[0], style: 'flex:1' });
+      var nb = h('input', { class: 'mx-in', value: s.names[1], style: 'flex:1' });
+      body.appendChild(h('div', { class: 'mx-row', style: 'justify-content:center;gap:6px' }, na, nb,
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () { sk.start(na.value.trim() || s.names[0], nb.value.trim() || s.names[1]); render(); } }, T('ماتش جديد', 'New match')),
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () { MX.insert('🏁 ' + s.names[0] + ' ' + s.pts[0] + ' - ' + s.pts[1] + ' ' + s.names[1]); MX.toast(T('اتنسخت للرسالة', 'Copied to message')); } }, T('ابعت النتيجة', 'Send score'))));
+    }
+    var body = h('div', { class: 'mx-col' });
+    render();
+    MX.modal(T('عدّاد النقاط', 'Score keeper'), body);
+  }
+  MX.addTool({ id: 'score', group: 'tools', icon: '🏆', ar: 'عدّاد نقاط للماتشات', en: 'Score keeper for matches', run: skUi });
+  MX.feature('score', 'عدّاد نقاط لفريقين بأسماء قابلة للتعديل وزرار يبعت النتيجة في الرسالة', 'Two-team score keeper with editable names and a send-the-score button');
+
+  /* ---------- truth or dare (clean) ---------- */
+  var truths = ['إيه أكتر حاجة محرجة حصلتلك في المدرسة؟', 'مين آخر شخص بعتلهم رسالة وإيه كانت؟', 'إيه أكلة بتكرهها وبتضطر تاكلها؟', 'إيه أكتر كذبة بريئة قلتها؟', 'لو تقدر تبدل حياتك بحد ليوم واحد، مين؟', 'إيه أغرب عادة عندك؟', 'إيه آخر حاجة دوّرت عليها في موبايلك؟', 'إيه أكتر فيلم عيّطت فيه؟', 'إيه الحاجة اللي بتخاف منها لحد دلوقتي؟', 'لو كسبت مليون جنيه، أول حاجة هتشتريها إيه؟'];
+  var dares = ['قلد صوت حيوان لحد ما حد يخمنه', 'اتكلم بلهجة مختلفة لمدة دقيقتين', 'اعمل ١٠ عدة ضغط دلوقتي', 'غنّي أغنية بصوت عالي', 'امشي بطريقة مضحكة لآخر الأوضة ورجع', 'احكي نكتة، لو محدش ضحك اعملها تاني', 'اتصور بفلتر مضحك وابعته في الجروب', 'اقلب صورتك الشخصية لصورة كرتون لمدة ساعة', 'اتكلم من غير حرف السين لمدة ٥ دقايق', 'ارقص ٣٠ ثانية من غير مزيكا'];
+  P.tod = { pick: function (kind) { var a = kind === 'd' ? dares : truths; return a[Math.floor(Math.random() * a.length)]; }, counts: function () { return [truths.length, dares.length]; } };
+  function todUi() {
+    var card = h('div', { class: 'mx-b', style: 'min-height:100px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:18px;padding:16px;white-space:pre-wrap' }, T('اختار: حقيقة ولا تحدي؟', 'Pick: truth or dare?'));
+    MX.modal(T('حقيقة ولا تحدي', 'Truth or dare'), h('div', { class: 'mx-col' }, card,
+      h('div', { class: 'mx-row', style: 'gap:8px' },
+        h('button', { type: 'button', class: 'mx-b', style: 'flex:1', onclick: function () { card.textContent = '💬 ' + P.tod.pick('t'); } }, T('حقيقة 💬', 'Truth 💬')),
+        h('button', { type: 'button', class: 'mx-b', style: 'flex:1', onclick: function () { card.textContent = '🔥 ' + P.tod.pick('d'); } }, T('تحدي 🔥', 'Dare 🔥'))),
+      h('button', { type: 'button', class: 'mx-b sm', onclick: function () { if (card.textContent.length > 4) { MX.insert(card.textContent); MX.toast(T('اتنسخت للرسالة', 'Copied to message')); } } }, T('ابعتها في الشات', 'Send to chat'))));
+  }
+  MX.addTool({ id: 'truthdare', group: 'tools', icon: '🎭', ar: 'حقيقة ولا تحدي (نضيف)', en: 'Truth or dare (clean)', run: todUi });
+  MX.feature('truthdare', 'لعبة حقيقة ولا تحدي بأسئلة وتحديات نضيفة ومناسبة، وزرار يبعتها في الشات', 'Truth or dare with clean questions and dares, plus a send-to-chat button');
+
+  /* ---------- would you rather ---------- */
+  var wyr = ['تقدر تطير 🕊 ولا تبقى غير مرئي 👻؟', 'تعيش من غير نت سنة 📵 ولا من غير موسيقى للأبد 🎵؟', 'تكون أشطر واحد في الفصل 🤓 ولا أشهر واحد 😎؟', 'تاكل بيتزا كل يوم 🍕 ولا برجر كل يوم 🍔؟', 'تسافر للماضي ⏪ ولا للمستقبل ⏩؟', 'تكون غني ومشهور 💰 ولا سعيد ومحدش يعرفك 😊؟', 'تلعب كورة مع منتخب بلدك ⚽ ولا تغني في حفلة كبيرة 🎤؟', 'تعيش جنب البحر 🌊 ولا في الجبل ⛰؟', 'تقرا الأفكار 🧠 ولا تختفي وقت ما تحب 🫥؟', 'تفضل صغير للأبد 🧒 ولا تكبر دلوقتي حالا 🧔؟', 'موبايلك يفضل ١٪ شحن للأبد 🔋 ولا يشتغل بس وانت واقف 🧍؟', 'تاكل أحلى أكلة كل يوم بس نفس الأكلة 😋 ولا أكل عادي بس متنوع 🍱؟'];
+  P.wyr = { pick: function () { return wyr[Math.floor(Math.random() * wyr.length)]; }, count: wyr.length };
+  function wyrUi() {
+    var card = h('div', { class: 'mx-b', style: 'min-height:100px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:18px;padding:16px' }, T('اضغط سؤال جديد', 'Tap new question'));
+    MX.modal(T('تفضّل إيه؟', 'Would you rather'), h('div', { class: 'mx-col' }, card,
+      h('div', { class: 'mx-row', style: 'gap:8px' },
+        h('button', { type: 'button', class: 'mx-b', style: 'flex:1', onclick: function () { card.textContent = '🤔 ' + P.wyr.pick(); } }, T('سؤال جديد 🎲', 'New question 🎲')),
+        h('button', { type: 'button', class: 'mx-b', style: 'flex:1', onclick: function () { if (card.textContent.length > 4) { MX.insert(card.textContent + '\n1️⃣ ولا 2️⃣؟'); MX.toast(T('اتنسخ للرسالة', 'Copied to message')); } } }, T('ابعتها في الشات', 'Send to chat')))));
+  }
+  MX.addTool({ id: 'wyr', group: 'tools', icon: '🤔', ar: 'تفضل إيه؟ أسئلة للجروبات', en: 'Would you rather questions', run: wyrUi });
+  MX.feature('wyr', 'أسئلة "تفضل إيه؟" للجروبات مع زرار إرسال بصيغة تصويت ١ ولا ٢', 'Would-you-rather questions with a send-as-poll button (1 or 2)');
+
+  /* ---------- trivia ---------- */
+  var triv = [
+    { q: 'إيه أكبر كوكب في المجموعة الشمسية؟', a: ['المشتري', 'زحل', 'المريخ'], c: 0 },
+    { q: 'كام لاعب في فريق كرة القدم جوه الملعب؟', a: ['11', '10', '12'], c: 0 },
+    { q: 'عاصمة اليابان إيه؟', a: ['طوكيو', 'بكين', 'سول'], c: 0 },
+    { q: 'إيه أسرع حيوان بري؟', a: ['الفهد', 'الأسد', 'الحصان'], c: 0 },
+    { q: 'الحديد بيصدي لما يتعرض لإيه؟', a: ['الهوا والمية', 'الشمس بس', 'التلج بس'], c: 0 },
+    { q: 'كام قارة في العالم؟', a: ['7', '5', '6'], c: 0 },
+    { q: 'إيه اللغة الأكثر تحدثًا في العالم بعدد المتحدثين الأصليين؟', a: ['الصينية', 'الإنجليزية', 'الإسبانية'], c: 0 },
+    { q: 'مين رسم الموناليزا؟', a: ['دافينشي', 'بيكاسو', 'فان جوخ'], c: 0 },
+    { q: 'الضوء بياخد قد إيه من الشمس للأرض؟', a: ['حوالي 8 دقايق', 'ثانية واحدة', 'يوم كامل'], c: 0 },
+    { q: 'أكبر محيط في العالم؟', a: ['الهادي', 'الأطلسي', 'الهندي'], c: 0 },
+    { q: 'رمز الأكسجين الكيميائي؟', a: ['O', 'Ox', 'OG'], c: 0 },
+    { q: 'كام دقيقة في ماتش كورة قدم (الوقت الأصلي)؟', a: ['90', '80', '100'], c: 0 }
+  ];
+  var tv = P.trivia = {
+    s: null,
+    start: function (n) {
+      var qs = triv.slice();
+      for (var i = qs.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = qs[i]; qs[i] = qs[j]; qs[j] = t; }
+      tv.s = { qs: qs.slice(0, n || 5), i: 0, ok: 0, done: false };
+      return tv.s;
+    },
+    answer: function (pick) {
+      var s = tv.s; if (!s || s.done) return null;
+      var right = pick === s.qs[s.i].c;
+      if (right) s.ok++;
+      s.i++;
+      if (s.i >= s.qs.length) s.done = true;
+      return { right: right, done: s.done, score: s.ok };
+    }
+  };
+  function triviaUi() {
+    tv.start(5);
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center' });
+    var qEl = h('div', { style: 'font-size:17px;font-weight:700;text-align:center;min-height:44px' });
+    var opts = h('div', { class: 'mx-col', style: 'gap:6px' });
+    function show() {
+      var s = tv.s;
+      if (s.done) { qEl.textContent = T('خلصت! نتيجتك ', 'Done! Score ') + s.ok + '/' + s.qs.length + (s.ok === s.qs.length ? ' 🏆' : ''); opts.innerHTML = ''; st.textContent = ''; return; }
+      qEl.textContent = s.qs[s.i].q;
+      st.textContent = T('سؤال ', 'Q ') + (s.i + 1) + '/' + s.qs.length + ' · ' + T('صح: ', 'Right: ') + s.ok;
+      opts.innerHTML = '';
+      s.qs[s.i].a.forEach(function (a, i) {
+        opts.appendChild(h('button', { type: 'button', class: 'mx-b', onclick: function () { tv.answer(i); show(); } }, a));
+      });
+    }
+    show();
+    MX.modal(T('أسئلة عامة', 'Trivia'), h('div', { class: 'mx-col' }, qEl, st, opts,
+      h('button', { type: 'button', class: 'mx-b sm', onclick: function () { tv.start(5); show(); } }, T('أسئلة جديدة', 'New questions'))));
+  }
+  MX.addTool({ id: 'trivia', group: 'tools', icon: '❓', ar: 'أسئلة معلومات عامة', en: 'General knowledge trivia', run: triviaUi });
+  MX.feature('trivia', 'كويز معلومات عامة بالعربي، ٥ أسئلة عشوائية بثلاث اختيارات', 'Arabic general-knowledge trivia, five random questions with three choices');
+
+  /* ---------- hangman ---------- */
+  var hmWords = ['برمجة', 'موبايل', 'مدرسة', 'كورة', 'بيتزا', 'صاحب', 'مذاكرة', 'لعبة', 'فيلم', 'سفر', 'قطار', 'بحر', 'جبل', 'قهوة', 'كتاب'];
+  var hm = P.hm = {
+    s: null,
+    start: function () {
+      var w = hmWords[Math.floor(Math.random() * hmWords.length)];
+      hm.s = { w: w, got: {}, wrong: 0, max: 6, done: false, won: false };
+      return hm.s;
+    },
+    guess: function (ch) {
+      var s = hm.s; if (!s || s.done || s.got[ch]) return null;
+      s.got[ch] = 1;
+      if (s.w.indexOf(ch) === -1) s.wrong++;
+      var won = s.w.split('').every(function (c) { return c === ' ' || s.got[c]; });
+      if (won) { s.done = true; s.won = true; }
+      if (s.wrong >= s.max) s.done = true;
+      return { won: s.won, done: s.done, wrong: s.wrong };
+    },
+    shown: function () {
+      var s = hm.s; if (!s) return '';
+      return s.w.split('').map(function (c) { return c === ' ' ? ' ' : s.got[c] ? c : 'ـ'; }).join(' ');
+    }
+  };
+  var arLetters = 'ابتثجحخدذرزسشصضطظعغفقكلمنهوي'.split('');
+  function hmUi() {
+    hm.start();
+    var word = h('div', { style: 'font-size:26px;font-weight:800;text-align:center;letter-spacing:2px;min-height:36px' });
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center' });
+    var kb = h('div', { style: 'display:flex;flex-wrap:wrap;gap:4px;justify-content:center' });
+    var btns = {};
+    function paint() {
+      var s = hm.s;
+      word.textContent = hm.shown();
+      st.textContent = T('غلطات: ', 'Wrong: ') + s.wrong + '/' + s.max + (s.done ? (s.won ? ' · ' + T('كسبت! 🎉', 'You win! 🎉') : ' · ' + T('خسرت! الكلمة كانت: ', 'Lost! Word was: ') + s.w) : '');
+      arLetters.forEach(function (c) { if (btns[c]) btns[c].disabled = !!s.got[c] || s.done; });
+    }
+    arLetters.forEach(function (c) {
+      btns[c] = h('button', { type: 'button', class: 'mx-b sm', style: 'width:36px;height:36px;padding:0', onclick: function () { hm.guess(c); paint(); } }, c);
+      kb.appendChild(btns[c]);
+    });
+    paint();
+    MX.modal(T('لعبة الجلاد', 'Hangman'), h('div', { class: 'mx-col' }, word, st, kb,
+      h('button', { type: 'button', class: 'mx-b sm', onclick: function () { hm.start(); paint(); } }, T('كلمة جديدة', 'New word'))));
+  }
+  MX.addTool({ id: 'hangman', group: 'tools', icon: '🔤', ar: 'لعبة الجلاد (كلمات عربي)', en: 'Hangman (Arabic words)', run: hmUi });
+  MX.feature('hangman', 'لعبة الجلاد بكلمات عربية وكيبورد حروف على الشاشة، ٦ غلطات', 'Hangman with Arabic words and an on-screen letter keyboard, six misses');
+});
