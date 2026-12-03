@@ -1342,3 +1342,180 @@ window.__mx && window.__mx.module('utils', function (MX) {
   MX.addTool({ id: 'whatsnew', group: 'more', icon: '🆕', ar: 'قايمة كل الإضافات', en: 'List of all additions', run: whatsnew });
   MX.feature('whatsnew', 'شاشة تعرض قايمة كل الإضافات', 'Screen listing every addition');
 });
+window.__mx && window.__mx.module('more', function (MX) {
+  var h = MX.h, T = MX.T;
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+  function sendBtn() { var c = MX.$('.chat-composer'); if (!c) return null; return MX.$$('button', c).filter(function (b) { return /إرسال|send/i.test(b.getAttribute('aria-label') || '') && !/ملصق|صوت|voice|sticker/i.test(b.getAttribute('aria-label') || ''); })[0] || MX.$('button[type=submit]', c); }
+
+  /* ---------- text tools ---------- */
+  var AI = '٠١٢٣٤٥٦٧٨٩';
+  var OPS = [
+    ['٣', T('أرقام عربية ٠١٢', 'Digits to Arabic ٠١٢'), function (s) { return s.replace(/[0-9]/g, function (d) { return AI[+d]; }); }],
+    ['3', T('أرقام إنجليزية 012', 'Digits to Western 012'), function (s) { return s.replace(/[٠-٩]/g, function (d) { return AI.indexOf(d); }); }],
+    ['ـ', T('شيل التشكيل والتطويل', 'Remove diacritics'), function (s) { return s.replace(/[\u064B-\u065F\u0670\u0640]/g, ''); }],
+    ['␣', T('نضّف المسافات الزايدة', 'Collapse spaces'), function (s) { return s.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim(); }],
+    ['AA', T('حروف كبيرة', 'UPPERCASE'), function (s) { return s.toUpperCase(); }],
+    ['aa', T('حروف صغيرة', 'lowercase'), function (s) { return s.toLowerCase(); }],
+    ['Aa', T('أول حرف كبير', 'Title Case'), function (s) { return s.toLowerCase().replace(/(^|\s)(\S)/g, function (m, a, b) { return a + b.toUpperCase(); }); }],
+    ['⇄', T('اعكس النص', 'Reverse text'), function (s) { return Array.from(s).reverse().join(''); }],
+    ['A↓', T('رتّب السطور', 'Sort lines'), function (s) { return s.split('\n').sort(function (a, b) { return a.localeCompare(b); }).join('\n'); }],
+    ['≠', T('احذف السطور المكررة', 'Remove duplicate lines'), function (s) { var seen = {}; return s.split('\n').filter(function (l) { if (seen[l]) return false; seen[l] = 1; return true; }).join('\n'); }],
+    ['1.', T('رقّم السطور', 'Number the lines'), function (s) { return s.split('\n').map(function (l, i) { return (i + 1) + '. ' + l; }).join('\n'); }],
+    ['🔗', T('نضّف الروابط من التتبع', 'Strip link tracking'), function (s) { return s.replace(/https?:\/\/[^\s]+/g, function (u) { try { var x = new URL(u); var del = []; x.searchParams.forEach(function (v, k) { if (/^(utm_|fbclid|gclid|igshid|mc_|ref_?src|si$)/i.test(k)) del.push(k); }); del.forEach(function (k) { x.searchParams.delete(k); }); return x.toString(); } catch (e) { return u; } }); }]
+  ];
+  MX.textOps = OPS;
+  function textTools() {
+    var ta = h('textarea', { class: 'mx-in', rows: 6, placeholder: T('الصق أو اكتب نص هنا…', 'Paste or type text here…') });
+    var c = MX.composer(); if (c) ta.value = c.value;
+    var info = h('div', { class: 'mx-lbl' });
+    function upd() { var v = ta.value; info.textContent = v.length + ' ' + T('حرف', 'chars') + ' · ' + (v.trim() ? v.trim().split(/\s+/).length : 0) + ' ' + T('كلمة', 'words') + ' · ' + (v ? v.split('\n').length : 0) + ' ' + T('سطر', 'lines'); }
+    ta.oninput = upd; upd();
+    var undo = [];
+    var grid = h('div', { class: 'mx-row' }, OPS.map(function (o) { return h('button', { type: 'button', class: 'mx-b sm', onclick: function () { undo.push(ta.value); ta.value = o[2](ta.value); upd(); } }, o[0] + ' ' + o[1]); }));
+    var m = MX.modal(T('أدوات النص', 'Text tools'), h('div', { class: 'mx-card-b' }, ta, info, grid, h('div', { class: 'mx-row' },
+      MX.btn(T('تراجع', 'Undo'), function () { if (undo.length) { ta.value = undo.pop(); upd(); } }),
+      MX.btn(T('انسخ', 'Copy'), function () { navigator.clipboard.writeText(ta.value).then(function () { MX.toast(T('اتنسخ', 'Copied')); }); }),
+      MX.btn(T('حطه في الرسالة', 'Put in message'), function () { if (MX.setText(ta.value)) m.close(); }, 'pri'))), { wide: true });
+  }
+  MX.addTool({ id: 'texttools', group: 'tools', icon: '🧰', ar: 'أدوات النص (أرقام، تشكيل، ترتيب، روابط)', en: 'Text tools (digits, diacritics, sort, links)', run: textTools });
+  MX.feature('texttools', 'أدوات النص: تحويل الأرقام، شيل التشكيل، تنضيف المسافات، حروف كبيرة/صغيرة، عكس، ترتيب، ترقيم، حذف المكرر، تنضيف روابط التتبع (12 عملية)', 'Text tools: digit conversion, diacritics removal, whitespace cleanup, case, reverse, sort, numbering, dedupe, tracking-link cleaner (12 operations)');
+
+  /* ---------- fun / decision tools ---------- */
+  function fun() {
+    var res = h('div', { style: 'font-size:22px;text-align:center;min-height:34px;word-break:break-word' }, '—'), cur = '';
+    function show(t) { cur = t; res.textContent = t; }
+    var lo = h('input', { class: 'mx-in', type: 'number', value: 1, style: 'width:80px' }), hi = h('input', { class: 'mx-in', type: 'number', value: 100, style: 'width:80px' });
+    var list = h('textarea', { class: 'mx-in', rows: 4, placeholder: T('اكتب اختيارات، كل اختيار في سطر', 'One option per line') });
+    function opts() { return list.value.split('\n').map(function (x) { return x.trim(); }).filter(Boolean); }
+    function rnd(n) { var a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }
+    var ANS = [T('أيوه', 'Yes'), T('لأ', 'No'), T('غالبا أيوه', 'Probably yes'), T('غالبا لأ', 'Probably no'), T('مش متأكد، اسأل تاني', 'Not sure, ask again'), T('أكيد', 'Definitely'), T('مفيش فرصة', 'No chance')];
+    var body = h('div', { class: 'mx-card-b' }, res,
+      h('div', { class: 'mx-row' },
+        MX.btn(T('🪙 عملة', '🪙 Coin'), function () { show(rnd(2) ? T('صورة', 'Heads') : T('كتابة', 'Tails')); }),
+        MX.btn('🎲 d6', function () { show('🎲 ' + (rnd(6) + 1)); }), MX.btn('🎲 d20', function () { show('🎲 ' + (rnd(20) + 1)); }),
+        MX.btn(T('🎱 اسأل الكرة', '🎱 Magic 8'), function () { show('🎱 ' + ANS[rnd(ANS.length)]); })),
+      h('div', { class: 'mx-row' }, h('span', { class: 'mx-lbl' }, T('رقم من', 'Number from')), lo, h('span', { class: 'mx-lbl' }, T('لـ', 'to')), hi,
+        MX.btn(T('اطلع', 'Pick'), function () { var a = Math.floor(+lo.value), b = Math.floor(+hi.value); if (b < a) { var t = a; a = b; b = t; } show('🔢 ' + (a + rnd(b - a + 1))); })),
+      list,
+      h('div', { class: 'mx-row' },
+        MX.btn(T('اختار واحد', 'Pick one'), function () { var o = opts(); if (!o.length) return MX.toast(T('اكتب اختيارات', 'Add options')); show('👉 ' + o[rnd(o.length)]); }),
+        MX.btn(T('اعمل فريقين', 'Split in 2 teams'), function () { var o = opts(); if (o.length < 2) return MX.toast(T('محتاج اسمين على الأقل', 'Need at least 2 names')); for (var i = o.length - 1; i > 0; i--) { var j = rnd(i + 1), t = o[i]; o[i] = o[j]; o[j] = t; } var k = Math.ceil(o.length / 2); show(T('الفريق 1: ', 'Team 1: ') + o.slice(0, k).join('، ') + '\n' + T('الفريق 2: ', 'Team 2: ') + o.slice(k).join('، ')); res.style.whiteSpace = 'pre-line'; res.style.fontSize = '16px'; }),
+        MX.btn(T('اخلط الترتيب', 'Shuffle order'), function () { var o = opts(); if (o.length < 2) return; for (var i = o.length - 1; i > 0; i--) { var j = rnd(i + 1), t = o[i]; o[i] = o[j]; o[j] = t; } show(o.map(function (x, i) { return (i + 1) + '. ' + x; }).join('\n')); res.style.whiteSpace = 'pre-line'; res.style.fontSize = '16px'; })),
+      MX.btn(T('حط النتيجة في الرسالة', 'Put result in message'), function () { if (cur && cur !== '—') MX.insert(cur); else MX.toast(T('مفيش نتيجة', 'No result yet')); }, 'pri'));
+    MX.modal(T('قرعة وحظ', 'Dice, coin & picks'), body);
+  }
+  MX.addTool({ id: 'fun', group: 'tools', icon: '🎲', ar: 'قرعة: عملة، نرد، رقم، اختيار، فرق', en: 'Dice, coin, picker, teams', run: fun });
+  MX.feature('fun', 'قرعة وحظ: عملة، نرد 6 و20، رقم عشوائي، كرة 8، اختيار من قايمة، تقسيم فريقين، خلط ترتيب', 'Decision tools: coin, d6/d20, random number, magic 8, list picker, team split, shuffle');
+
+  /* ---------- date tools ---------- */
+  function fmtDate(loc, o) { try { return new Intl.DateTimeFormat(loc, o).format(new Date()); } catch (e) { return ''; } }
+  function dateTools() {
+    var heji = fmtDate('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
+    var greg = fmtDate(MX.T('ar-EG', 'en-GB'), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    var time = fmtDate(MX.T('ar-EG', 'en-GB'), { hour: '2-digit', minute: '2-digit' });
+    var rows = [[T('التاريخ', 'Date'), greg], [T('الهجري', 'Hijri'), heji], [T('الوقت', 'Time'), time], [T('الكل', 'All'), greg + ' - ' + heji + ' - ' + time]];
+    var d = h('input', { class: 'mx-in', type: 'date' }), out = h('div', { class: 'mx-lbl' });
+    d.onchange = function () { if (!d.value) return; var a = new Date(d.value + 'T00:00:00'), n = new Date(); n.setHours(0, 0, 0, 0); var diff = Math.round((a - n) / 86400000); out.textContent = diff === 0 ? T('النهاردة', 'Today') : diff > 0 ? T('فاضل ' + diff + ' يوم', diff + ' days left') : T('عدّى ' + (-diff) + ' يوم', (-diff) + ' days ago'); };
+    var ins = h('button', { type: 'button', class: 'mx-b sm', onclick: function () { if (out.textContent) MX.insert(d.value + ': ' + out.textContent); } }, T('حطه في الرسالة', 'Put in message'));
+    MX.modal(T('التاريخ والوقت', 'Date & time'), h('div', { class: 'mx-card-b' },
+      rows.map(function (r) { return h('div', { class: 'mx-row', style: 'justify-content:space-between;gap:8px' }, h('div', { style: 'min-width:0' }, h('div', { class: 'mx-lbl' }, r[0]), h('div', null, r[1])), MX.btn(T('أدخل', 'Insert'), function () { MX.insert(r[1]); }, 'sm')); }),
+      h('div', { class: 'mx-sec' }, T('عدّاد أيام لتاريخ', 'Days until a date')), h('div', { class: 'mx-row' }, d, ins), out));
+  }
+  MX.addTool({ id: 'dates', group: 'tools', icon: '📅', ar: 'التاريخ والوقت والهجري وعدّاد الأيام', en: 'Date, time, Hijri, day counter', run: dateTools });
+  MX.feature('dates', 'التاريخ الميلادي والهجري والوقت للإدخال في الرسالة + عدّاد أيام لتاريخ', 'Gregorian and Hijri date and time to insert, plus a day counter');
+
+  /* ---------- prayer times ---------- */
+  function prayer() {
+    var cfg = MX.get('pray', { city: 'Cairo', country: 'Egypt', method: 5 });
+    var city = h('input', { class: 'mx-in', value: cfg.city, style: 'flex:1;min-width:100px' }), country = h('input', { class: 'mx-in', value: cfg.country, style: 'flex:1;min-width:100px' });
+    var out = h('div', { class: 'mx-grid' }), nxt = h('div', { style: 'font-size:18px;text-align:center' });
+    var NAMES = { Fajr: T('الفجر', 'Fajr'), Sunrise: T('الشروق', 'Sunrise'), Dhuhr: T('الظهر', 'Dhuhr'), Asr: T('العصر', 'Asr'), Maghrib: T('المغرب', 'Maghrib'), Isha: T('العشاء', 'Isha') };
+    var last = null;
+    function load() {
+      out.innerHTML = ''; nxt.textContent = '…';
+      cfg = { city: city.value.trim() || 'Cairo', country: country.value.trim() || 'Egypt', method: 5 }; MX.set('pray', cfg);
+      fetch('https://api.aladhan.com/v1/timingsByCity?city=' + encodeURIComponent(cfg.city) + '&country=' + encodeURIComponent(cfg.country) + '&method=' + cfg.method).then(function (r) { return r.json(); }).then(function (j) {
+        if (!j || !j.data || !j.data.timings) throw 0;
+        var t = j.data.timings; last = t; var now = new Date(), best = null;
+        Object.keys(NAMES).forEach(function (k) { var hm = t[k].slice(0, 5).split(':'), d = new Date(); d.setHours(+hm[0], +hm[1], 0, 0); var past = d < now;
+          if (!past && !best) best = [k, d];
+          out.append(h('div', { class: 'mx-row', style: 'justify-content:space-between;padding:6px 10px;border:1px solid var(--border,#444);border-radius:12px' + (best && best[0] === k ? ';border-color:var(--primary,#d4a84b)' : '') }, h('span', null, NAMES[k]), h('b', { style: 'direction:ltr' }, t[k].slice(0, 5)))); });
+        if (best) { var mins = Math.round((best[1] - now) / 60000); nxt.textContent = T('الجاي: ' + NAMES[best[0]] + ' بعد ' + Math.floor(mins / 60) + ' ساعة و' + (mins % 60) + ' دقيقة', 'Next: ' + NAMES[best[0]] + ' in ' + Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm'); }
+        else nxt.textContent = T('خلصت صلوات النهاردة', 'No more prayers today');
+      }).catch(function () { nxt.textContent = T('معرفتش أجيب المواعيد. اتأكد من المدينة والإنترنت.', 'Could not load times. Check the city and connection.'); });
+    }
+    MX.modal(T('مواعيد الصلاة', 'Prayer times'), h('div', { class: 'mx-card-b' }, h('div', { class: 'mx-row' }, city, country, MX.btn(T('حدّث', 'Load'), load, 'pri')), nxt, out,
+      MX.btn(T('حط المواعيد في الرسالة', 'Put times in message'), function () { if (!last) return; MX.insert(Object.keys(NAMES).map(function (k) { return NAMES[k] + ' ' + last[k].slice(0, 5); }).join(' | ')); }),
+      h('div', { class: 'mx-lbl' }, T('المواعيد من aladhan.com (الهيئة المصرية العامة للمساحة).', 'Times from aladhan.com (Egyptian General Authority of Survey method).'))));
+    load();
+  }
+  MX.addTool({ id: 'prayer', group: 'more', icon: '🕌', ar: 'مواعيد الصلاة', en: 'Prayer times', run: prayer });
+  MX.feature('prayer', 'مواعيد الصلاة لأي مدينة مع الصلاة الجاية والمدة المتبقية', 'Prayer times for any city with next prayer and countdown');
+
+  /* ---------- azkar ---------- */
+  var AZK = ['سبحان الله وبحمده، سبحان الله العظيم', 'لا إله إلا الله وحده لا شريك له، له الملك وله الحمد وهو على كل شيء قدير', 'أستغفر الله العظيم وأتوب إليه', 'لا حول ولا قوة إلا بالله', 'اللهم صلّ وسلّم على نبينا محمد', 'حسبنا الله ونعم الوكيل', 'سبحان الله، والحمد لله، ولا إله إلا الله، والله أكبر', 'ربنا آتنا في الدنيا حسنة وفي الآخرة حسنة وقنا عذاب النار', 'رب اشرح لي صدري ويسر لي أمري', 'اللهم إني أسألك العفو والعافية', 'جزاك الله خيرا', 'بارك الله فيك'];
+  function azkar() {
+    MX.modal(T('أذكار ودعاء', 'Azkar & duas'), h('div', { class: 'mx-card-b' }, AZK.map(function (z) { return h('button', { type: 'button', class: 'mx-hubb', style: 'min-height:0;white-space:normal', onclick: function () { MX.insert(z); MX.toast(T('اتضاف للرسالة', 'Added to message')); } }, z); })));
+  }
+  MX.addTool({ id: 'azkar', group: 'more', icon: '📿', ar: 'أذكار ودعاء للإدخال', en: 'Azkar & duas to insert', run: azkar });
+  MX.feature('azkar', 'أذكار ودعاء قصيرة بضغطة تتضاف للرسالة', 'Short azkar and duas, one tap to insert');
+
+  /* ---------- scheduled messages ---------- */
+  function sched() {
+    var body = h('div', { class: 'mx-card-b' });
+    MX.modal(T('رسايل مجدولة', 'Scheduled messages'), body);
+    function render() {
+      var list = MX.get('sched', []).sort(function (a, b) { return a.at - b.at; }); body.innerHTML = '';
+      var chat = MX.chatName();
+      var txt = h('textarea', { class: 'mx-in', rows: 3, placeholder: T('نص الرسالة', 'Message text') });
+      var mins = h('input', { class: 'mx-in', type: 'number', min: 1, value: 5, style: 'width:80px' });
+      body.append(h('div', { class: 'mx-lbl' }, chat ? T('هتتبعت لمحادثة: ', 'Will send to chat: ') + chat : T('افتح المحادثة الأول عشان تتحدد.', 'Open a chat first to pick it.')), txt,
+        h('div', { class: 'mx-row' }, h('span', { class: 'mx-lbl' }, T('بعد', 'In')), mins, h('span', { class: 'mx-lbl' }, T('دقيقة', 'min')), MX.btn(T('جدول', 'Schedule'), function () {
+          if (!chat) return MX.toast(T('افتح محادثة الأول', 'Open a chat first')); if (!txt.value.trim()) return MX.toast(T('اكتب الرسالة', 'Write the message'));
+          var l = MX.get('sched', []); l.push({ id: uid(), chat: chat, text: txt.value, at: Date.now() + Math.max(1, +mins.value || 1) * 60000 }); MX.set('sched', l); MX.toast(T('اتجدولت', 'Scheduled')); render();
+        }, 'pri')),
+        h('div', { class: 'mx-lbl' }, T('بتتبعت وانت فاتح التطبيق والمحادثة دي مفتوحة. لو مش مفتوحة هتتأجل لحد ما تفتحها.', 'Sends while the app is open with that chat open. Otherwise it waits until you open it.')));
+      if (!list.length) body.append(h('div', { class: 'mx-lbl' }, T('مفيش رسايل مجدولة', 'Nothing scheduled')));
+      list.forEach(function (s) { body.append(h('div', { class: 'mx-row', style: 'justify-content:space-between;border:1px solid var(--border,#444);border-radius:12px;padding:8px 10px' }, h('div', { style: 'min-width:0;flex:1' }, h('div', { class: 'mx-lbl' }, new Date(s.at).toLocaleTimeString() + ' · ' + s.chat), h('div', { style: 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap' }, s.text)), MX.btn('✕', function () { MX.set('sched', MX.get('sched', []).filter(function (y) { return y.id !== s.id; })); render(); }, 'sm'))); });
+    }
+    render();
+  }
+  var busy = false;
+  function schedTick() {
+    if (busy) return; var l = MX.get('sched', []), now = Date.now();
+    var due = l.filter(function (s) { return s.at <= now && s.chat === MX.chatName() && MX.composer(); })[0];
+    if (!due) return;
+    var sb, c = MX.composer(), keep = c.value; busy = true;
+    MX.set('sched', l.filter(function (s) { return s.id !== due.id; }));
+    MX.setText(due.text);
+    setTimeout(function () { sb = sendBtn(); if (sb) { sb.click(); MX.toast(T('اتبعتت الرسالة المجدولة', 'Scheduled message sent')); setTimeout(function () { MX.setText(keep); busy = false; }, 600); } else { MX.setText(keep); MX.toast(T('معرفتش ألاقي زرار الإرسال', 'Could not find the send button')); busy = false; } }, 300);
+  }
+  MX._schedTick = schedTick; setInterval(schedTick, 4000);
+  MX.addTool({ id: 'sched', group: 'chat', icon: '🕓', ar: 'جدولة رسالة', en: 'Schedule a message', run: sched });
+  MX.feature('sched', 'جدولة رسالة تتبعت بعد دقايق في نفس المحادثة', 'Schedule a message to send after a delay in the same chat');
+
+  /* ---------- ready sticker pack ---------- */
+  var PACK = [['تمام يا هندسة', '#e11d48'], ['ولا يهمك', '#0d9488'], ['على راسي', '#7c3aed'], ['حاضر', '#2563eb'], ['ماشي', '#16a34a'], ['استنى شوية', '#ea580c'], ['مبروك 🎉', '#db2777'], ['الله يسلمك', '#0891b2'], ['صباح الفل', '#ca8a04'], ['تصبح على خير 🌙', '#4338ca'], ['شكرا ❤️', '#be123c'], ['آسف 🙏', '#475569']];
+  function mkSticker(txt, col) {
+    var cv = h('canvas'); cv.width = 512; cv.height = 512; var x = cv.getContext('2d');
+    x.font = '700 64px Tahoma, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.direction = 'rtl';
+    var words = txt.split(' '), lines = [], cur = '';
+    words.forEach(function (w) { var t = cur ? cur + ' ' + w : w; if (x.measureText(t).width > 400 && cur) { lines.push(cur); cur = w; } else cur = t; }); lines.push(cur);
+    var ph = lines.length * 80 + 60, pw = Math.min(480, Math.max.apply(null, lines.map(function (l) { return x.measureText(l).width; })) + 70), y0 = 256 - ph / 2;
+    x.fillStyle = col; x.beginPath(); if (x.roundRect) x.roundRect(256 - pw / 2, y0, pw, ph, 40); else x.rect(256 - pw / 2, y0, pw, ph); x.fill();
+    x.lineWidth = 8; x.strokeStyle = '#fff'; x.stroke(); x.fillStyle = '#fff';
+    lines.forEach(function (l, i) { x.fillText(l, 256, y0 + 30 + 40 + i * 80); });
+    return cv;
+  }
+  MX.mkSticker = mkSticker;
+  function pack() {
+    var grid = h('div', { class: 'mx-grid', style: 'grid-template-columns:repeat(3,minmax(0,1fr))' }, PACK.map(function (p) {
+      var cv = mkSticker(p[0], p[1]); cv.style.cssText = 'width:100%;height:auto;cursor:pointer;border-radius:12px;background:var(--muted,#2a2926)';
+      cv.setAttribute('role', 'button'); cv.setAttribute('aria-label', p[0]);
+      cv.onclick = function () { MX.canvasBlob(cv, 'image/png').then(function (b) { if (MX.sendFile(new File([b], 'sticker.png', { type: 'image/png' }), 'sticker')) MX.toast(T('اكمل في شاشة الملصق', 'Finish in the sticker dialog')); }); };
+      return cv; }));
+    MX.modal(T('ملصقات جاهزة', 'Ready-made stickers'), h('div', { class: 'mx-card-b' }, h('div', { class: 'mx-lbl' }, T('اضغط على ملصق عشان تبعته للمحادثة المفتوحة.', 'Tap a sticker to send it to the open chat.')), grid));
+  }
+  MX.addTool({ id: 'pack', group: 'emoji', icon: '🗂️', ar: 'ملصقات جاهزة بالمصري', en: 'Ready-made sticker pack', run: pack });
+  MX.feature('pack', 'حزمة 12 ملصق جاهز بالعامية المصرية بضغطة واحدة', 'Pack of 12 ready-made Egyptian Arabic text stickers, one tap to send');
+});
