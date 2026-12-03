@@ -1,0 +1,603 @@
+/* Message extras: client-side add-on, loaded by every page via linkdev.js. No backend changes. */
+(function () {
+  if (window.__mx) return;
+  var MX = (window.__mx = { v: '1.0', mods: [], feats: [] });
+  var LS = 'mx.v1';
+  var AR = function () { return (document.documentElement.lang || 'ar') !== 'en'; };
+  var T = (MX.T = function (a, e) { return AR() ? a : e; });
+  var st = {};
+  try { st = JSON.parse(localStorage.getItem(LS) || '{}'); } catch (e) { st = {}; }
+  MX.get = function (k, d) { return st[k] === undefined ? d : st[k]; };
+  MX.set = function (k, v) {
+    st[k] = v;
+    try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) { MX.toast(T('المساحة ممتلئة', 'Storage full')); }
+  };
+  MX.all = function () { return st; };
+  MX.reset = function () { st = {}; localStorage.removeItem(LS); };
+  MX.$ = function (s, r) { return (r || document).querySelector(s); };
+  MX.$$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  MX.h = function (tag, attrs) {
+    var el = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      var v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === 'class') el.className = v;
+      else if (k === 'style') el.style.cssText = v;
+      else if (k.slice(0, 2) === 'on') el.addEventListener(k.slice(2), v);
+      else if (k === 'html') el.innerHTML = v;
+      else el.setAttribute(k, v === true ? '' : v);
+    }
+    for (var i = 2; i < arguments.length; i++) {
+      var c = arguments[i];
+      if (c == null || c === false) continue;
+      if (Array.isArray(c)) c.forEach(function (x) { if (x != null && x !== false) el.append(x.nodeType ? x : document.createTextNode(x)); });
+      else el.append(c.nodeType ? c : document.createTextNode(c));
+    }
+    return el;
+  };
+  var h = MX.h;
+  MX.css = function (txt) { var s = h('style', { 'data-mx': '1' }); s.textContent = txt; document.head.appendChild(s); return s; };
+  MX.feature = function (id, ar, en) { MX.feats.push({ id: id, ar: ar, en: en }); };
+  MX.module = function (name, fn) {
+    MX.mods.push(name);
+    var run = function () { try { fn(MX); } catch (e) { console.warn('[mx] module ' + name + ' failed', e); } };
+    if (document.body) run(); else document.addEventListener('DOMContentLoaded', run);
+  };
+  MX.toast = function (msg, ms) {
+    var t = h('div', { class: 'mx-toast', role: 'status' }, msg);
+    document.body.appendChild(t);
+    requestAnimationFrame(function () { t.classList.add('on'); });
+    setTimeout(function () { t.classList.remove('on'); setTimeout(function () { t.remove(); }, 300); }, ms || 2200);
+  };
+  /* write text into the React-controlled composer */
+  MX.composer = function () { return MX.$('.chat-composer textarea'); };
+  MX.setText = function (val, caret) {
+    var ta = MX.composer(); if (!ta) { MX.toast(T('افتح محادثة الأول', 'Open a chat first')); return false; }
+    var setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
+    setter.call(ta, val);
+    if (caret != null) { try { ta.setSelectionRange(caret, caret); } catch (e) {} }
+    MX._guard = true; ta.dispatchEvent(new Event('input', { bubbles: true })); MX._guard = false;
+    return true;
+  };
+  MX.insert = function (txt) {
+    var ta = MX.composer(); if (!ta) { MX.toast(T('افتح محادثة الأول', 'Open a chat first')); return false; }
+    var s = ta.selectionStart == null ? ta.value.length : ta.selectionStart, e = ta.selectionEnd == null ? s : ta.selectionEnd;
+    var v = ta.value.slice(0, s) + txt + ta.value.slice(e);
+    MX.setText(v, s + txt.length); ta.focus(); return true;
+  };
+  /* hand a generated file to one of the app's own file inputs (its own upload code does the rest) */
+  MX.sendFile = function (file, kind) {
+    var label = { sticker: 'ملصق', media: 'صورة أو فيديو', doc: 'مستند' }[kind || 'media'];
+    var inp = MX.$$('.chat-composer input[type=file]').filter(function (i) { return (i.getAttribute('aria-label') || '').indexOf(label) > -1; })[0];
+    if (!inp) { MX.toast(T('افتح محادثة الأول', 'Open a chat first')); return false; }
+    var dt = new DataTransfer(); dt.items.add(file); inp.files = dt.files;
+    inp.dispatchEvent(new Event('change', { bubbles: true })); return true;
+  };
+  MX.download = function (blobOrUrl, name) {
+    var url = typeof blobOrUrl === 'string' ? blobOrUrl : URL.createObjectURL(blobOrUrl);
+    var a = h('a', { href: url, download: name }); document.body.appendChild(a); a.click(); a.remove();
+    if (typeof blobOrUrl !== 'string') setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  };
+  MX.canvasBlob = function (cv, type, q) { return new Promise(function (r) { cv.toBlob(r, type || 'image/png', q); }); };
+  MX.modal = function (title, body, opts) {
+    opts = opts || {};
+    var close = function () { ov.remove(); document.removeEventListener('keydown', esc, true); if (opts.onclose) opts.onclose(); };
+    var esc = function (e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+    var card = h('div', { class: 'mx-card', role: 'dialog', 'aria-label': title, style: opts.wide ? 'max-width:720px' : '' },
+      h('div', { class: 'mx-card-h' }, h('b', null, title), h('button', { class: 'mx-x', 'aria-label': T('إغلاق', 'Close'), onclick: close }, '✕')),
+      h('div', { class: 'mx-card-b' }, body));
+    var ov = h('div', { class: 'mx-ov', onmousedown: function (e) { if (e.target === ov) close(); } }, card);
+    document.body.appendChild(ov); document.addEventListener('keydown', esc, true);
+    return { close: close, card: card, ov: ov };
+  };
+  MX.btn = function (label, fn, cls) { return h('button', { type: 'button', class: 'mx-b ' + (cls || ''), onclick: fn }, label); };
+  MX.chatName = function () { var n = MX.$('main header .truncate.font-semibold'); return n ? n.textContent.trim() : ''; };
+
+  MX.css([
+    ':root{--mx-r:14px}',
+    '.mx-toast{position:fixed;left:50%;bottom:90px;transform:translate(-50%,20px);opacity:0;background:var(--popover,#222);color:var(--popover-foreground,#eee);border:1px solid var(--border,#444);padding:10px 16px;border-radius:999px;font-size:13px;z-index:2147483600;transition:.25s;pointer-events:none;box-shadow:0 6px 24px #0006}',
+    '.mx-toast.on{opacity:1;transform:translate(-50%,0)}',
+    '.mx-ov{position:fixed;inset:0;background:#000a;z-index:2147483500;display:flex;align-items:center;justify-content:center;padding:12px;backdrop-filter:blur(3px)}',
+    '.mx-card{background:var(--popover,#1c1b19);color:var(--popover-foreground,#eee);border:1px solid var(--border,#444);border-radius:20px;width:100%;max-width:520px;max-height:92dvh;display:flex;flex-direction:column;box-shadow:0 20px 60px #000a;font-family:inherit}',
+    '.mx-card-h{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--border,#444);font-size:15px}',
+    '.mx-card-b{padding:14px 16px;overflow:auto;display:flex;flex-direction:column;gap:12px;font-size:13px}',
+    '.mx-x{background:none;border:0;color:inherit;font-size:16px;cursor:pointer;opacity:.7;padding:4px 8px}',
+    '.mx-b{background:var(--secondary,#333);color:var(--secondary-foreground,#eee);border:1px solid var(--border,#444);border-radius:999px;padding:7px 14px;font-size:13px;cursor:pointer;font-family:inherit}',
+    '.mx-b:hover{filter:brightness(1.2)}.mx-b.pri{background:var(--primary,#d4a84b);color:var(--primary-foreground,#111);border-color:transparent;font-weight:600}',
+    '.mx-b.sm{padding:4px 10px;font-size:12px}.mx-b.on{outline:2px solid var(--primary,#d4a84b)}',
+    '.mx-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}',
+    '.mx-in{background:var(--muted,#2a2926);color:inherit;border:1px solid var(--input,#555);border-radius:12px;padding:8px 12px;font-size:14px;font-family:inherit;outline:none;min-width:0}',
+    '.mx-in:focus{border-color:var(--primary,#d4a84b)}',
+    '.mx-lbl{font-size:12px;opacity:.7}',
+    '.mx-grid{display:grid;gap:6px}',
+    '.mx-sec{font-size:12px;opacity:.65;margin-top:4px}'
+  ].join('\n'));
+
+  /* ---- feature registry shown in "what's new" ---- */
+  MX.feature('core', 'منصة الإضافات: تخزين محلي + نوافذ + إشعارات صغيرة', 'Extras platform: local storage, dialogs, toasts');
+})();
+window.__mx && window.__mx.module('emoji', function (MX) {
+  var h = MX.h, T = MX.T;
+  var CATS = [
+    ['😀', T('وجوه', 'Faces'), '😀😃😄😁😆😅🤣😂🙂🙃😉😊😇🥰😍🤩😘😗☺️😚😙🥲😋😛😜🤪😝🤑🤗🤭🫢🫣🤫🤔🫡🤐🤨😐😑😶🫥😏😒🙄😬🤥😌😔😪🤤😴😷🤒🤕🤢🤮🤧🥵🥶🥴😵🤯🤠🥳🥸😎🤓🧐😕🫤😟🙁☹️😮😯😲😳🥺🥹😦😧😨😰😥😢😭😱😖😣😞😓😩😫🥱😤😡😠🤬😈👿💀☠️💩🤡👹👺👻👽👾🤖😺😸😹😻😼😽🙀😿😾🙈🙉🙊'],
+    ['👋', T('أيادي', 'Hands'), '👋🤚🖐️✋🖖🫱🫲🫳🫴👌🤌🤏✌️🤞🫰🤟🤘🤙👈👉👆🖕👇☝️🫵👍👎✊👊🤛🤜👏🙌🫶👐🤲🤝🙏✍️💅🤳💪🦾🦵🦶👂🦻👃🧠🫀🫁🦷🦴👀👁️👅👄🫦👶🧒👦👧🧑👱👨🧔👩🧓👴👵🙍🙎🙅🙆💁🙋🧏🙇🤦🤷👮🕵️💂🥷👷🫅🤴👸👳👲🧕🤵👰🤰🫃🫄🍼👼🎅🤶🦸🦹🧙🧚🧛🧜🧝🧞🧟💆💇🚶🏃💃🕺👯🧖🧗🤺🏇⛷️🏂🏌️🏄🚣🏊⛹️🏋️🚴🚵🤸🤼🤽🤾🤹🧘🛀🛌'],
+    ['❤️', T('قلوب ورموز', 'Hearts'), '❤️🧡💛💚💙💜🖤🤍🤎💔❤️‍🔥❤️‍🩹❣️💕💞💓💗💖💘💝💟☮️✝️☪️🕉️☸️✡️🔯🕎☯️☦️🛐⛎♈♉♊♋♌♍♎♏♐♑♒♓🆔⚛️🉑☢️☣️📴📳🈶🈚🈸🈺🈷️✴️🆚💮🉐㊙️㊗️🈴🈵🈹🈲🅰️🅱️🆎🆑🅾️🆘❌⭕🛑⛔📛🚫💯💢♨️🚷🚯🚳🚱🔞📵🚭❗❕❓❔‼️⁉️🔅🔆〽️⚠️🚸🔱⚜️🔰♻️✅🈯💹❇️✳️❎🌐💠Ⓜ️🌀💤🏧🚾♿🅿️🛗🈳🈂️🛂🛃🛄🛅🚹🚺🚼⚧🚻🚮🎦📶🈁🔣ℹ️🔤🔡🔠🆖🆗🆙🆒🆕🆓0️⃣1️⃣2️⃣3️⃣4️⃣5️⃣6️⃣7️⃣8️⃣9️⃣🔟🔢#️⃣*️⃣⏏️▶️⏸️⏯️⏹️⏺️⏭️⏮️⏩⏪⏫⏬◀️🔼🔽➡️⬅️⬆️⬇️↗️↘️↙️↖️↕️↔️↪️↩️⤴️⤵️🔀🔁🔂🔄🔃🎵🎶➕➖➗✖️♾️💲💱™️©️®️〰️➰➿🔚🔙🔛🔝🔜✔️☑️🔘🔴🟠🟡🟢🔵🟣⚫⚪🟤🔺🔻🔸🔹🔶🔷🔳🔲▪️▫️◾◽◼️◻️🟥🟧🟨🟩🟦🟪⬛⬜🟫🔈🔇🔉🔊🔔🔕📣📢💬💭🗯️♠️♣️♥️♦️🃏🎴🀄🕐🕑🕒🕓🕔🕕🕖🕗🕘🕙🕚🕛'],
+    ['🐶', T('حيوانات', 'Animals'), '🐶🐱🐭🐹🐰🦊🐻🐼🐻‍❄️🐨🐯🦁🐮🐷🐽🐸🐵🐒🦍🦧🐔🐧🐦🐤🐣🐥🦆🦅🦉🦇🐺🐗🐴🦄🐝🪱🐛🦋🐌🐞🐜🪰🪲🪳🦟🦗🕷️🕸️🦂🐢🐍🦎🦖🦕🐙🦑🦐🦞🦀🐡🐠🐟🐬🐳🐋🦈🦭🐊🐅🐆🦓🦍🦣🐘🦛🦏🐪🐫🦒🦘🦬🐃🐂🐄🐎🐖🐏🐑🦙🐐🦌🐕🐩🦮🐈🐈‍⬛🪶🐓🦃🦤🦚🦜🦢🦩🕊️🐇🦝🦨🦡🦫🦦🦥🐁🐀🐿️🦔🐾🐉🐲🌵🎄🌲🌳🌴🪵🌱🌿☘️🍀🎍🪴🎋🍃🍂🍁🍄🐚🪨🌾💐🌷🌹🥀🪷🌺🌸🌼🌻🌞🌝🌛🌜🌚🌕🌖🌗🌘🌑🌒🌓🌔🌙🌎🌍🌏🪐💫⭐🌟✨⚡☄️💥🔥🌪️🌈☀️🌤️⛅🌥️☁️🌦️🌧️⛈️🌩️🌨️❄️☃️⛄🌬️💨💧💦🫧☔☂️🌊🌫️'],
+    ['🍕', T('أكل', 'Food'), '🍏🍎🍐🍊🍋🍌🍉🍇🍓🫐🍈🍒🍑🥭🍍🥥🥝🍅🍆🥑🥦🥬🥒🌶️🫑🌽🥕🫒🧄🧅🥔🍠🥐🥯🍞🥖🥨🧀🥚🍳🧈🥞🧇🥓🥩🍗🍖🦴🌭🍔🍟🍕🫓🥪🥙🧆🌮🌯🫔🥗🥘🫕🥫🍝🍜🍲🍛🍣🍱🥟🦪🍤🍙🍚🍘🍥🥠🥮🍢🍡🍧🍨🍦🥧🧁🍰🎂🍮🍭🍬🍫🍿🍩🍪🌰🥜🍯🥛🍼🫖☕🍵🧃🥤🧋🍶🍺🍻🥂🍷🥃🍸🍹🧉🍾🧊🥄🍴🍽️🥣🥡🥢🧂'],
+    ['⚽', T('نشاط', 'Activity'), '⚽🏀🏈⚾🥎🎾🏐🏉🥏🎱🪀🏓🏸🏒🏑🥍🏏🪃🥅⛳🪁🏹🎣🤿🥊🥋🎽🛹🛼🛷⛸️🥌🎿⛷️🏂🪂🏋️🤼🤸⛹️🤺🤾🏌️🏇🧘🏄🏊🤽🚣🧗🚵🚴🏆🥇🥈🥉🏅🎖️🏵️🎗️🎫🎟️🎪🤹🎭🩰🎨🎬🎤🎧🎼🎹🥁🪘🎷🎺🪗🎸🪕🎻🎲♟️🎯🎳🎮🎰🧩'],
+    ['🚗', T('سفر', 'Travel'), '🚗🚕🚙🚌🚎🏎️🚓🚑🚒🚐🛻🚚🚛🚜🦯🦽🦼🛴🚲🛵🏍️🛺🚨🚔🚍🚘🚖🚡🚠🚟🚃🚋🚞🚝🚄🚅🚈🚂🚆🚇🚊🚉✈️🛫🛬🛩️💺🛰️🚀🛸🚁🛶⛵🚤🛥️🛳️⛴️🚢⚓🪝⛽🚧🚦🚥🚏🗺️🗿🗽🗼🏰🏯🏟️🎡🎢🎠⛲⛱️🏖️🏝️🏜️🌋⛰️🏔️🗻🏕️⛺🛖🏠🏡🏘️🏚️🏗️🏭🏢🏬🏣🏤🏥🏦🏨🏪🏫🏩💒🏛️⛪🕌🛕🕍⛩️🕋'],
+    ['💡', T('أشياء', 'Objects'), '⌚📱📲💻⌨️🖥️🖨️🖱️🖲️🕹️🗜️💽💾💿📀📼📷📸📹🎥📽️🎞️📞☎️📟📠📺📻🎙️🎚️🎛️🧭⏱️⏲️⏰🕰️⌛⏳📡🔋🪫🔌💡🔦🕯️🪔🧯🛢️💸💵💴💶💷🪙💰💳💎⚖️🪜🧰🪛🔧🔨⚒️🛠️⛏️🪚🔩⚙️🪤🧱⛓️🧲🔫💣🧨🪓🔪🗡️⚔️🛡️🚬⚰️🪦⚱️🏺🔮📿🧿💈⚗️🔭🔬🕳️🩹🩺💊💉🩸🧬🦠🧫🧪🌡️🧹🪠🧺🧻🚽🚰🚿🛁🛀🧼🪥🪒🧽🪣🧴🛎️🔑🗝️🚪🪑🛋️🛏️🛌🧸🪆🖼️🪞🪟🛍️🛒🎁🎈🎏🎀🪄🪅🎊🎉🎎🏮🎐🧧✉️📩📨📧💌📥📤📦🏷️🪧📪📫📬📭📮📯📜📃📄📑🧾📊📈📉🗒️🗓️📆📅🗑️📇🗃️🗳️🗄️📋📁📂🗂️🗞️📰📓📔📒📕📗📘📙📚📖🔖🧷🔗📎🖇️📐📏🧮📌📍✂️🖊️🖋️✒️🖌️🖍️📝✏️🔍🔎🔏🔐🔒🔓'],
+    ['🏳️', T('أعلام', 'Flags'), '🏁🚩🎌🏴🏳️🏳️‍🌈🏳️‍⚧️🏴‍☠️🇪🇬🇸🇦🇦🇪🇰🇼🇶🇦🇧🇭🇴🇲🇯🇴🇱🇧🇸🇾🇮🇶🇵🇸🇾🇪🇱🇾🇹🇳🇩🇿🇲🇦🇸🇩🇹🇷🇮🇷🇵🇰🇮🇳🇨🇳🇯🇵🇰🇷🇺🇸🇬🇧🇫🇷🇩🇪🇮🇹🇪🇸🇵🇹🇳🇱🇧🇷🇦🇷🇲🇽🇨🇦🇦🇺🇷🇺🇺🇦🇿🇦🇳🇬🇰🇪🇪🇹']
+  ];
+  var KW = { '😂': 'ضحك laugh lol funny', '😍': 'حب love heart eyes', '😭': 'بكاء cry sad', '😎': 'cool كول', '🔥': 'نار fire hot', '❤️': 'قلب heart love', '👍': 'تمام ok like good', '👎': 'dislike سيء', '🙏': 'شكرا please thanks dua', '😊': 'سعيد smile happy', '😢': 'حزين sad', '😡': 'غضب angry', '🥰': 'حب love', '😘': 'بوسة kiss', '🤔': 'تفكير think hmm', '😴': 'نوم sleep', '🎉': 'احتفال party', '💯': 'مية 100', '👏': 'تصفيق clap', '🤝': 'اتفاق deal handshake', '🌹': 'وردة rose flower', '🕌': 'جامع مسجد mosque', '☪️': 'اسلام islam', '🌙': 'قمر moon', '⭐': 'نجمة star', '💔': 'كسر قلب broken', '😅': 'عرق sweat nervous', '🤣': 'ضحك rofl', '😁': 'ابتسامة grin', '🙄': 'ملل eyeroll', '😱': 'خوف scream', '🤯': 'مصدوم mindblown', '🥳': 'احتفال party', '😇': 'ملاك angel', '😈': 'شيطان devil', '👀': 'عيون eyes', '💀': 'جمجمة dead skull', '🤡': 'مهرج clown', '💩': 'خرا poop', '👻': 'شبح ghost', '🍕': 'بيتزا pizza', '☕': 'قهوة coffee', '🍔': 'برجر burger', '⚽': 'كورة football', '🏆': 'كأس trophy', '🚀': 'صاروخ rocket', '💻': 'لابتوب laptop', '📱': 'موبايل phone', '🎮': 'العاب game', '📚': 'كتب books study', '🇪🇬': 'مصر egypt', '🇸🇦': 'السعودية saudi' };
+  var CODES = { smile: '😄', grin: '😁', joy: '😂', lol: '😂', rofl: '🤣', heart: '❤️', love: '😍', fire: '🔥', thumbsup: '👍', '+1': '👍', '-1': '👎', ok: '👌', clap: '👏', pray: '🙏', cry: '😭', sad: '😢', angry: '😡', cool: '😎', wink: '😉', kiss: '😘', think: '🤔', sleep: '😴', party: '🥳', tada: '🎉', hundred: '💯', skull: '💀', ghost: '👻', eyes: '👀', rocket: '🚀', star: '⭐', sun: '☀️', moon: '🌙', rose: '🌹', gift: '🎁', cake: '🎂', pizza: '🍕', coffee: '☕', soccer: '⚽', trophy: '🏆', egypt: '🇪🇬', mosque: '🕌', muscle: '💪', wave: '👋', shrug: '🤷', facepalm: '🤦', sweat: '😅', scream: '😱', mindblown: '🤯', angel: '😇', devil: '😈', clown: '🤡', poop: '💩', broken: '💔', check: '✅', x: '❌', warning: '⚠️', question: '❓', bulb: '💡', money: '💰', phone: '📱', laptop: '💻', book: '📚', music: '🎵', game: '🎮', camera: '📷', mail: '✉️', lock: '🔒', key: '🔑', bell: '🔔', time: '⏰', zzz: '💤', boom: '💥', sparkles: '✨', rainbow: '🌈', cloud: '☁️', snow: '❄️', coolface: '😎', nerd: '🤓', hug: '🤗', pleading: '🥺', salute: '🫡', melt: '🫠', sob: '😭', yum: '😋', rolling: '🙄', zany: '🤪', monocle: '🧐', drool: '🤤', vomit: '🤮', sneeze: '🤧', hot: '🥵', cold: '🥶', pensive: '😔', relieved: '😌', smirk: '😏', neutral: '😐', unamused: '😒' };
+  var EMO = { ':)': '🙂', ':-)': '🙂', ':D': '😃', ':-D': '😃', 'xD': '😆', 'XD': '😆', ':(': '🙁', ':-(': '🙁', ":'(": '😢', ';)': '😉', ';-)': '😉', ':P': '😛', ':p': '😛', ':O': '😮', ':o': '😮', ':*': '😘', '<3': '❤️', '</3': '💔', ':/': '😕', ':|': '😐', 'B)': '😎', '^_^': '😊', '-_-': '😑', 'T_T': '😭', ':3': '😺' };
+  var TONES = ['', '🏻', '🏼', '🏽', '🏾', '🏿'];
+  var TONEABLE = /^[👋🤚🖐✋🖖🫱🫲🫳🫴👌🤌🤏✌🤞🫰🤟🤘🤙👈👉👆👇☝🫵👍👎✊👊🤛🤜👏🙌🫶👐🤲🙏✍💅🤳💪👂👃👶🧒👦👧🧑👱👨👩🧓👴👵]/u;
+  var tone = function () { return MX.get('tone', 0); };
+  var applyTone = function (e) { var t = tone(); if (!t || !TONEABLE.test(e)) return e; var cp = Array.from(e); return cp[0] + TONES[t] + cp.slice(1).join(''); };
+  MX.emojiCats = CATS; MX.emojiKW = KW;
+  MX.recents = function () { return MX.get('emoji.recent', []); };
+  MX.pushRecent = function (e) { var r = MX.recents().filter(function (x) { return x !== e; }); r.unshift(e); MX.set('emoji.recent', r.slice(0, 32)); };
+
+  /* ------- emoji picker panel ------- */
+  var pick; // active picker
+  MX.openPicker = function (onPick, opts) {
+    opts = opts || {};
+    var cat = 'recent', q = '';
+    var grid = h('div', { class: 'mx-eg' }), tabs = h('div', { class: 'mx-et' });
+    var search = h('input', { class: 'mx-in', placeholder: T('ابحث عن إيموجي (مثلاً: قلب، fire)', 'Search emoji (e.g. heart, fire)'), style: 'width:100%' });
+    var toneRow = h('div', { class: 'mx-row' }, h('span', { class: 'mx-lbl' }, T('لون البشرة', 'Skin tone')),
+      TONES.map(function (t, i) { return h('button', { type: 'button', class: 'mx-b sm' + (tone() === i ? ' on' : ''), onclick: function () { MX.set('tone', i); toneRow.querySelectorAll('button').forEach(function (b, j) { b.classList.toggle('on', j === i); }); render(); } }, applyTone('👍') === '👍' && i ? '👍' + t : '👍' + t); }));
+    function items() {
+      if (q) {
+        var ql = q.toLowerCase(), out = [];
+        CATS.forEach(function (c) { Array.from(c[2].match(/\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*|\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3/gu) || []).forEach(function (e) { if ((KW[e] || KW[e + '\uFE0F'] || '').toLowerCase().indexOf(ql) > -1 && out.indexOf(e) < 0) out.push(e); }); });
+        for (var k in CODES) if (k.indexOf(ql) > -1 && out.indexOf(CODES[k]) < 0) out.push(CODES[k]);
+        return out;
+      }
+      if (cat === 'recent') return MX.recents();
+      var c = CATS.filter(function (x) { return x[1] === cat; })[0];
+      return c ? Array.from(c[2].match(/\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic}|\p{Emoji_Modifier})*|\p{Regional_Indicator}{2}|[#*0-9]\uFE0F?\u20E3/gu) || []) : [];
+    }
+    function render() {
+      grid.replaceChildren();
+      var it = items();
+      if (!it.length) grid.append(h('div', { class: 'mx-lbl', style: 'grid-column:1/-1;padding:20px;text-align:center' }, cat === 'recent' && !q ? T('لسه مفيش إيموجي مستخدم', 'No recent emoji yet') : T('مفيش نتايج', 'No results')));
+      it.forEach(function (e) {
+        var shown = applyTone(e);
+        grid.append(h('button', { type: 'button', class: 'mx-eb', title: KW[e] || '', onclick: function () { MX.pushRecent(e); if (onPick) onPick(shown, e); if (opts.keep === false) pick && pick.close(); } }, shown));
+      });
+      tabs.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.c === cat && !q); });
+    }
+    [['recent', '🕘', T('الأخيرة', 'Recent')]].concat(CATS.map(function (c) { return [c[1], c[0], c[1]]; })).forEach(function (c) {
+      tabs.append(h('button', { type: 'button', class: 'mx-b sm', 'data-c': c[0], title: c[2], onclick: function () { cat = c[0]; q = ''; search.value = ''; render(); } }, c[1]));
+    });
+    search.addEventListener('input', function () { q = search.value.trim(); render(); });
+    var body = h('div', { class: 'mx-pk' }, search, tabs, grid, toneRow);
+    if (opts.embed) { render(); return { el: body, render: render }; }
+    if (pick) pick.close();
+    pick = MX.modal(T('اختر إيموجي', 'Pick emoji'), body, { onclose: function () { pick = null; } });
+    render(); setTimeout(function () { search.focus(); }, 50);
+    return pick;
+  };
+
+  MX.css([
+    '.mx-pk{display:flex;flex-direction:column;gap:8px}',
+    '.mx-et{display:flex;gap:4px;overflow-x:auto;padding-bottom:2px}',
+    '.mx-eg{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:2px;max-height:300px;overflow:auto;min-height:120px}',
+    '.mx-eb{font-size:26px;background:none;border:0;border-radius:10px;cursor:pointer;padding:4px;line-height:1.2;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}',
+    '.mx-eb:hover{background:var(--accent,#333)}',
+    '.mx-composer-emoji{background:none;border:0;cursor:pointer;font-size:22px;padding:4px 6px;border-radius:999px;line-height:1;opacity:.85}',
+    '.mx-composer-emoji:hover{background:var(--accent,#333);opacity:1}'
+  ].join('\n'));
+
+  /* ------- composer button injection ------- */
+  function ensureBtn() {
+    var f = MX.$('.chat-composer [data-composer-field]');
+    if (!f || f.querySelector('.mx-composer-emoji')) return;
+    var b = h('button', { type: 'button', class: 'mx-composer-emoji', title: T('إيموجي وملصقات (Ctrl+E)', 'Emoji & stickers (Ctrl+E)'), 'aria-label': T('إيموجي', 'Emoji'), onclick: function () { MX.openPicker(function (e) { MX.insert(e); }); } }, '😊');
+    var st = h('button', { type: 'button', class: 'mx-composer-emoji', title: T('استوديو الملصقات', 'Sticker studio'), 'aria-label': T('استوديو الملصقات', 'Sticker studio'), onclick: function () { MX.openStudio && MX.openStudio(); } }, '✨');
+    f.append(b, st);
+  }
+  MX.ensureComposerBtn = ensureBtn;
+  new MutationObserver(function () { ensureBtn(); }).observe(document.body, { childList: true, subtree: true });
+  ensureBtn();
+  document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'e') { e.preventDefault(); MX.openPicker(function (x) { MX.insert(x); }); }
+  });
+
+  /* ------- shortcodes / emoticons / text snippets auto-expand ------- */
+  document.addEventListener('input', function (e) {
+    if (MX._guard) return;
+    var ta = e.target; if (!ta || ta.id !== 'message' || ta.tagName !== 'TEXTAREA') return;
+    var s = ta.selectionStart, v = ta.value;
+    if (s == null) return;
+    var before = v.slice(0, s), m;
+    if (MX.get('auto.codes', true) && (m = before.match(/:([a-z0-9_+\-]{2,20}):$/i)) && CODES[m[1].toLowerCase()]) {
+      var em = CODES[m[1].toLowerCase()]; MX.setText(before.slice(0, before.length - m[0].length) + em + v.slice(s), before.length - m[0].length + em.length); return;
+    }
+    if (MX.get('auto.emoticons', true) && /[ \n]$/.test(before)) {
+      var w = before.slice(0, -1).split(/[\s]/).pop();
+      if (EMO[w] && (before.length - 1 - w.length === 0 || /\s/.test(before.charAt(before.length - 2 - w.length)))) {
+        var nv = before.slice(0, before.length - 1 - w.length) + EMO[w] + ' ' + v.slice(s); MX.setText(nv, before.length - w.length + EMO[w].length); return;
+      }
+    }
+    var sn = MX.get('snippets', []), mm = before.match(/(?:^|\s)(\/[\w\u0600-\u06FF]{1,20}) $/);
+    if (mm) { var f = sn.filter(function (x) { return '/' + x.k === mm[1]; })[0]; if (f) { var start = before.length - mm[1].length - 1; MX.setText(before.slice(0, start) + f.v + v.slice(s), start + f.v.length); } }
+  }, true);
+
+  MX.feature('emoji.picker', 'لوحة إيموجي كاملة جوه الشات (أكتر من 1300 إيموجي، بحث بالعربي والإنجليزي، الأخيرة)', 'Full emoji picker in the chat (1300+, bilingual search, recents)');
+  MX.feature('emoji.tone', 'اختيار لون البشرة للإيموجي', 'Skin tone selector');
+  MX.feature('emoji.codes', 'اكتب :fire: أو :heart: وتتحول لإيموجي (أكتر من 100 كود)', 'Shortcodes like :fire: become emoji (100+)');
+  MX.feature('emoji.emoticons', 'تحويل الوجوه النصية :) <3 xD لإيموجي تلقائي', 'Auto-convert emoticons :) <3 xD');
+  MX.feature('emoji.hotkey', 'اختصار Ctrl+E يفتح الإيموجي', 'Ctrl+E opens the emoji picker');
+});
+window.__mx && window.__mx.module('stickers', function (MX) {
+  var h = MX.h, T = MX.T, S = 512;
+  var FONT = '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+  var cur = null; // current sticker canvas
+  function newCv(w, hh) { var c = document.createElement('canvas'); c.width = w || S; c.height = hh || S; return c; }
+  function emojiCv(e, size) { var c = newCv(S, S), x = c.getContext('2d'); x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = Math.round(size || 400) + 'px ' + FONT; x.fillText(e, S / 2, S / 2 + (size || 400) * 0.06); return c; }
+  function outline(src, w, color) {
+    var c = newCv(src.width, src.height), x = c.getContext('2d'), t = newCv(src.width, src.height), tx = t.getContext('2d');
+    tx.drawImage(src, 0, 0); tx.globalCompositeOperation = 'source-in'; tx.fillStyle = color || '#fff'; tx.fillRect(0, 0, t.width, t.height);
+    for (var a = 0; a < 360; a += 15) x.drawImage(t, Math.cos(a * Math.PI / 180) * w, Math.sin(a * Math.PI / 180) * w);
+    x.drawImage(src, 0, 0); return c;
+  }
+  function setCur(c, prevEl) { cur = c; if (prevEl) { prevEl.replaceChildren(preview(c)); } }
+  function preview(c) { var p = newCv(256, 256); p.getContext('2d').drawImage(c, 0, 0, 256, 256); p.className = 'mx-pv'; return p; }
+  function lib() { return MX.get('stickers', []); }
+  function saveLib(l) { MX.set('stickers', l.slice(0, 80)); }
+  function thumb(c, size) { var p = newCv(size, size); p.getContext('2d').drawImage(c, 0, 0, size, size); return p.toDataURL('image/webp', 0.9); }
+  function toFile(c, name) { return MX.canvasBlob(c, 'image/webp', 0.95).then(function (b) { if (!b || b.type !== 'image/webp') return MX.canvasBlob(c, 'image/png').then(function (p) { return new File([p], name + '.png', { type: 'image/png' }); }); return new File([b], name + '.webp', { type: 'image/webp' }); }); }
+
+  /* ===== 1. Emoji mixer ===== */
+  var MODES = [
+    ['half', T('نص ونص (زي الدمج)', 'Half and half')], ['side', T('جنب بعض', 'Side by side')], ['over', T('واحد كبير وواحد صغير', 'Big + small')],
+    ['stack', T('فوق بعض', 'Stacked')], ['blend', T('شفاف متداخل', 'Blended')], ['tilt', T('مايلين ومتداخلين', 'Tilted pair')], ['cross', T('عين من كل واحد', 'Face swap crop')]
+  ];
+  function mixCv(a, b, mode, outl) {
+    var c = newCv(), x = c.getContext('2d'), A = emojiCv(a, mode === 'half' || mode === 'blend' || mode === 'cross' ? 430 : 300), B = emojiCv(b, mode === 'half' || mode === 'blend' || mode === 'cross' ? 430 : 300);
+    if (mode === 'half') { x.save(); x.beginPath(); x.rect(0, 0, S / 2, S); x.clip(); x.drawImage(A, 0, 0); x.restore(); x.save(); x.beginPath(); x.rect(S / 2, 0, S / 2, S); x.clip(); x.drawImage(B, 0, 0); x.restore(); }
+    else if (mode === 'cross') { x.drawImage(A, 0, 0); x.save(); x.beginPath(); x.ellipse(S / 2, S * 0.62, 150, 70, 0, 0, 7); x.clip(); x.drawImage(B, 0, 0); x.restore(); }
+    else if (mode === 'side') { x.drawImage(A, -S * 0.22, S * 0.1, S * 0.9, S * 0.9); x.drawImage(B, S * 0.32, S * 0.1, S * 0.9, S * 0.9); }
+    else if (mode === 'over') { x.drawImage(emojiCv(a, 440), 0, 0); x.drawImage(emojiCv(b, 210), S * 0.42, S * 0.42); }
+    else if (mode === 'stack') { x.drawImage(B, 0, -S * 0.22, S, S); x.drawImage(A, 0, S * 0.2, S, S); }
+    else if (mode === 'blend') { x.globalAlpha = 0.9; x.drawImage(A, 0, 0); x.globalAlpha = 0.55; x.drawImage(B, 0, 0); x.globalAlpha = 1; }
+    else if (mode === 'tilt') { x.save(); x.translate(S * 0.33, S * 0.55); x.rotate(-0.22); x.drawImage(A, -S / 2, -S / 2, S * 0.85, S * 0.85); x.restore(); x.save(); x.translate(S * 0.68, S * 0.5); x.rotate(0.25); x.drawImage(B, -S / 2, -S / 2, S * 0.85, S * 0.85); x.restore(); }
+    return outl ? outline(c, 12, '#fff') : c;
+  }
+  function tabMix() {
+    var a = MX.get('mix.a', '😎'), b = MX.get('mix.b', '🔥'), mode = 'half', outl = true, which = 'a';
+    var pv = h('div', { class: 'mx-pvw' }), la = h('button', { type: 'button', class: 'mx-big on' }, a), lb = h('button', { type: 'button', class: 'mx-big' }, b);
+    var modeSel = h('select', { class: 'mx-in' }, MODES.map(function (m) { return h('option', { value: m[0] }, m[1]); }));
+    var chk = h('input', { type: 'checkbox', checked: true });
+    var out = h('div', null);
+    function draw() { MX.set('mix.a', a); MX.set('mix.b', b); setCur(mixCv(a, b, mode, outl), pv); var t = a + b; out.textContent = T('كنص: ', 'As text: ') + t; }
+    la.onclick = function () { which = 'a'; la.classList.add('on'); lb.classList.remove('on'); };
+    lb.onclick = function () { which = 'b'; lb.classList.add('on'); la.classList.remove('on'); };
+    modeSel.onchange = function () { mode = modeSel.value; draw(); };
+    chk.onchange = function () { outl = chk.checked; draw(); };
+    var picker = MX.openPicker(function (e) { if (which === 'a') { a = e; la.textContent = e; } else { b = e; lb.textContent = e; } draw(); }, { embed: true });
+    var rnd = MX.btn('🎲 ' + T('عشوائي', 'Random'), function () {
+      var all = []; MX.emojiCats.slice(0, 2).concat(MX.emojiCats[3]).forEach(function (c) { all = all.concat(c[2].match(/\p{Extended_Pictographic}(?:\uFE0F)?/gu) || []); });
+      a = all[Math.random() * all.length | 0]; b = all[Math.random() * all.length | 0]; la.textContent = a; lb.textContent = b; mode = MODES[Math.random() * MODES.length | 0][0]; modeSel.value = mode; draw();
+    });
+    var swap = MX.btn('⇄ ' + T('بدّل', 'Swap'), function () { var t = a; a = b; b = t; la.textContent = a; lb.textContent = b; draw(); });
+    var wrap = h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-row' }, la, h('span', { style: 'font-size:22px' }, '+'), lb, swap, rnd), h('div', { class: 'mx-row' }, modeSel, h('label', { class: 'mx-row' }, chk, T('حد أبيض حوالين الملصق', 'White outline'))),
+      pv, out, h('div', { class: 'mx-lbl' }, T('اختار الإيموجي الأول أو التاني من فوق، وبعدين دوس على إيموجي من اللوحة', 'Select slot A or B above, then tap an emoji below')), picker.el);
+    setTimeout(draw, 0); return wrap;
+  }
+
+  /* ===== 2. Emoji designer (new emoji shapes) ===== */
+  var COLS = ['#FFCC4D', '#FF8A5B', '#F5576C', '#B983FF', '#5AB0FF', '#48D6A8', '#A3E635', '#F9A8D4', '#E2E8F0', '#8B5E3C', '#94A3B8', '#FDE68A'];
+  var SHAPES = {
+    circle: function (f, s) { return '<circle cx="50" cy="52" r="42" fill="' + f + '" stroke="' + s + '" stroke-width="3"/>'; },
+    squircle: function (f, s) { return '<rect x="8" y="10" width="84" height="84" rx="28" fill="' + f + '" stroke="' + s + '" stroke-width="3"/>'; },
+    heart: function (f, s) { return '<path d="M50 90 C8 60 6 28 28 20 C40 16 48 24 50 30 C52 24 60 16 72 20 C94 28 92 60 50 90Z" fill="' + f + '" stroke="' + s + '" stroke-width="3"/>'; },
+    star: function (f, s) { return '<polygon points="50,6 62,36 94,38 69,58 78,90 50,72 22,90 31,58 6,38 38,36" fill="' + f + '" stroke="' + s + '" stroke-width="3" stroke-linejoin="round"/>'; },
+    blob: function (f, s) { return '<path d="M50 8C74 6 94 26 92 52C90 78 70 94 46 92C22 90 6 72 8 48C10 26 28 10 50 8Z" fill="' + f + '" stroke="' + s + '" stroke-width="3"/>'; },
+    ghost: function (f, s) { return '<path d="M12 90V46C12 22 28 8 50 8S88 22 88 46V90L74 80L62 90L50 80L38 90L26 80Z" fill="' + f + '" stroke="' + s + '" stroke-width="3" stroke-linejoin="round"/>'; },
+    cloud: function (f, s) { return '<path d="M26 78C10 78 6 56 22 52C20 34 42 26 52 38C62 24 86 34 82 54C98 56 96 78 78 78Z" fill="' + f + '" stroke="' + s + '" stroke-width="3" stroke-linejoin="round"/>'; },
+    drop: function (f, s) { return '<path d="M50 6C50 6 14 44 14 64C14 82 30 94 50 94S86 82 86 64C86 44 50 6 50 6Z" fill="' + f + '" stroke="' + s + '" stroke-width="3"/>'; }
+  };
+  var EYES = {
+    dots: '<circle cx="36" cy="50" r="5"/><circle cx="64" cy="50" r="5"/>',
+    big: '<ellipse cx="36" cy="50" rx="9" ry="11" fill="#fff" stroke="#222" stroke-width="2"/><circle cx="38" cy="52" r="5" fill="#222"/><ellipse cx="64" cy="50" rx="9" ry="11" fill="#fff" stroke="#222" stroke-width="2"/><circle cx="62" cy="52" r="5" fill="#222"/>',
+    happy: '<path d="M28 54Q36 42 44 54M56 54Q64 42 72 54" fill="none" stroke="#222" stroke-width="4" stroke-linecap="round"/>',
+    closed: '<path d="M28 50H44M56 50H72" stroke="#222" stroke-width="4" stroke-linecap="round"/>',
+    hearts: '<path id="hh" d="M36 60C26 52 26 44 32 43C34 43 36 45 36 46C36 45 38 43 40 43C46 44 46 52 36 60Z" fill="#e11d48"/><path d="M64 60C54 52 54 44 60 43C62 43 64 45 64 46C64 45 66 43 68 43C74 44 74 52 64 60Z" fill="#e11d48"/>',
+    stars: '<polygon points="36,38 39,47 48,47 41,53 44,62 36,56 28,62 31,53 24,47 33,47" fill="#f59e0b"/><polygon points="64,38 67,47 76,47 69,53 72,62 64,56 56,62 59,53 52,47 61,47" fill="#f59e0b"/>',
+    x: '<path d="M30 44L42 56M42 44L30 56M58 44L70 56M70 44L58 56" stroke="#222" stroke-width="4" stroke-linecap="round"/>',
+    wink: '<circle cx="36" cy="50" r="5"/><path d="M56 52Q64 44 72 52" fill="none" stroke="#222" stroke-width="4" stroke-linecap="round"/>',
+    sleepy: '<path d="M28 50Q36 58 44 50M56 50Q64 58 72 50" fill="none" stroke="#222" stroke-width="4" stroke-linecap="round"/>',
+    spiral: '<path d="M36 50m-2 0a2 2 0 1 1 4 0a5 5 0 1 1-8 0a8 8 0 1 1 12 0M64 50m-2 0a2 2 0 1 1 4 0a5 5 0 1 1-8 0a8 8 0 1 1 12 0" fill="none" stroke="#222" stroke-width="2.5"/>',
+    sparkle: '<circle cx="36" cy="50" r="9" fill="#222"/><circle cx="33" cy="47" r="3.5" fill="#fff"/><circle cx="64" cy="50" r="9" fill="#222"/><circle cx="61" cy="47" r="3.5" fill="#fff"/>'
+  };
+  var MOUTHS = {
+    smile: '<path d="M32 66Q50 82 68 66" fill="none" stroke="#222" stroke-width="4" stroke-linecap="round"/>',
+    grin: '<path d="M30 64H70Q66 84 50 84Q34 84 30 64Z" fill="#7f1d1d" stroke="#222" stroke-width="3" stroke-linejoin="round"/><path d="M32 64H68V70H32Z" fill="#fff"/>',
+    flat: '<path d="M36 72H64" stroke="#222" stroke-width="4" stroke-linecap="round"/>',
+    frown: '<path d="M34 76Q50 62 66 76" fill="none" stroke="#222" stroke-width="4" stroke-linecap="round"/>',
+    o: '<ellipse cx="50" cy="72" rx="8" ry="10" fill="#7f1d1d" stroke="#222" stroke-width="3"/>',
+    tongue: '<path d="M32 64Q50 80 68 64" fill="none" stroke="#222" stroke-width="4" stroke-linecap="round"/><path d="M42 72Q50 92 58 72Z" fill="#fb7185" stroke="#222" stroke-width="2.5"/>',
+    smirk: '<path d="M34 72Q52 78 68 62" fill="none" stroke="#222" stroke-width="4" stroke-linecap="round"/>',
+    cat: '<path d="M30 66Q40 76 50 66Q60 76 70 66" fill="none" stroke="#222" stroke-width="4" stroke-linecap="round"/>',
+    wavy: '<path d="M30 72Q37 64 44 72T58 72T70 72" fill="none" stroke="#222" stroke-width="4" stroke-linecap="round"/>',
+    teeth: '<rect x="32" y="64" width="36" height="16" rx="4" fill="#fff" stroke="#222" stroke-width="3"/><path d="M41 64V80M50 64V80M59 64V80" stroke="#222" stroke-width="2"/>'
+  };
+  var BROWS = { none: '', up: '<path d="M26 36Q36 28 46 36M54 36Q64 28 74 36" fill="none" stroke="#222" stroke-width="3.5" stroke-linecap="round"/>', angry: '<path d="M26 32L46 40M74 32L54 40" stroke="#222" stroke-width="4" stroke-linecap="round"/>', sad: '<path d="M26 40L46 32M74 40L54 32" stroke="#222" stroke-width="4" stroke-linecap="round"/>', raised: '<path d="M26 38H46M54 30Q64 24 74 30" fill="none" stroke="#222" stroke-width="3.5" stroke-linecap="round"/>' };
+  var ACCS = {
+    none: '', glasses: '<g fill="none" stroke="#222" stroke-width="3"><circle cx="36" cy="50" r="12"/><circle cx="64" cy="50" r="12"/><path d="M48 50H52"/></g>',
+    shades: '<path d="M22 42H78V52Q78 62 66 62Q56 62 54 52H46Q44 62 34 62Q22 62 22 52Z" fill="#111"/>',
+    crown: '<path d="M26 22L32 6L42 18L50 4L58 18L68 6L74 22Z" fill="#facc15" stroke="#a16207" stroke-width="2.5" stroke-linejoin="round"/>',
+    party: '<path d="M50 -4L34 22H66Z" fill="#a855f7" stroke="#6b21a8" stroke-width="2.5" stroke-linejoin="round"/><circle cx="50" cy="-4" r="4" fill="#facc15"/>',
+    bow: '<path d="M50 14L30 4V24ZM50 14L70 4V24Z" fill="#ec4899" stroke="#9d174d" stroke-width="2"/><circle cx="50" cy="14" r="4" fill="#be185d"/>',
+    phones: '<path d="M12 56Q12 8 50 8Q88 8 88 56" fill="none" stroke="#222" stroke-width="5"/><rect x="6" y="48" width="12" height="22" rx="5" fill="#222"/><rect x="82" y="48" width="12" height="22" rx="5" fill="#222"/>',
+    mustache: '<path d="M30 64Q40 56 50 62Q60 56 70 64Q60 70 50 66Q40 70 30 64Z" fill="#3b2314"/>',
+    blush: '<ellipse cx="24" cy="62" rx="7" ry="4" fill="#fb7185" opacity=".6"/><ellipse cx="76" cy="62" rx="7" ry="4" fill="#fb7185" opacity=".6"/>',
+    tear: '<path d="M30 58C26 66 26 70 30 72C34 70 34 66 30 58Z" fill="#60a5fa"/>',
+    sweat: '<path d="M80 22C74 32 74 38 80 40C86 38 86 32 80 22Z" fill="#60a5fa"/>',
+    halo: '<ellipse cx="50" cy="8" rx="20" ry="6" fill="none" stroke="#facc15" stroke-width="4"/>',
+    horns: '<path d="M26 22Q16 6 30 4Q30 16 38 20ZM74 22Q84 6 70 4Q70 16 62 20Z" fill="#dc2626"/>',
+    mask: '<path d="M18 56H82V74Q50 98 18 74Z" fill="#e0f2fe" stroke="#7dd3fc" stroke-width="3"/>'
+  };
+  function faceSvg(o) {
+    var fill = o.grad ? 'url(#g)' : o.color, stroke = 'rgba(0,0,0,.28)';
+    var defs = o.grad ? '<defs><radialGradient id="g" cx="35%" cy="30%" r="80%"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="' + o.color + '"/><stop offset="1" stop-color="' + o.color + '"/></radialGradient></defs>' : '';
+    var base = SHAPES[o.shape](o.color, stroke);
+    if (o.grad) base += SHAPES[o.shape]('url(#g)', 'none');
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -10 112 116" width="512" height="512">' + defs + base + '<g fill="#222">' + (EYES[o.eyes] || '') + '</g>' + (BROWS[o.brows] || '') + (MOUTHS[o.mouth] || '') + (ACCS[o.acc] || '') + '</svg>';
+  }
+  function svgToCv(svg) {
+    return new Promise(function (res) {
+      var img = new Image(), url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+      img.onload = function () { var c = newCv(), x = c.getContext('2d'); x.drawImage(img, 0, 0, S, S); URL.revokeObjectURL(url); res(c); };
+      img.onerror = function () { res(newCv()); }; img.src = url;
+    });
+  }
+  function tabDesign() {
+    var o = MX.get('design', { shape: 'circle', color: COLS[0], grad: true, eyes: 'dots', mouth: 'smile', brows: 'none', acc: 'none' });
+    var pv = h('div', { class: 'mx-pvw' });
+    function draw() { MX.set('design', o); svgToCv(faceSvg(o)).then(function (c) { setCur(outline(c, 8, '#fff'), pv); }); }
+    function sel(key, map, label) { var s = h('select', { class: 'mx-in', onchange: function () { o[key] = s.value; draw(); } }, Object.keys(map).map(function (k) { return h('option', { value: k, selected: o[key] === k }, k); })); s.dataset.k = key; return h('label', { class: 'mx-col' }, h('span', { class: 'mx-lbl' }, label), s); }
+    var sw = h('div', { class: 'mx-row' }, COLS.map(function (c) { return h('button', { type: 'button', class: 'mx-sw', style: 'background:' + c, 'aria-label': c, onclick: function () { o.color = c; draw(); } }); }));
+    var custom = h('input', { type: 'color', value: o.color.length === 7 ? o.color : '#ffcc4d', oninput: function () { o.color = custom.value; draw(); } });
+    var gr = h('input', { type: 'checkbox', checked: o.grad, onchange: function () { o.grad = gr.checked; draw(); } });
+    var rnd = MX.btn('🎲 ' + T('تصميم عشوائي', 'Random design'), function () {
+      var pk = function (m) { var k = Object.keys(m); return k[Math.random() * k.length | 0]; };
+      o = { shape: pk(SHAPES), color: COLS[Math.random() * COLS.length | 0], grad: true, eyes: pk(EYES), mouth: pk(MOUTHS), brows: pk(BROWS), acc: pk(ACCS) };
+      wrap.querySelectorAll('select').forEach(function (s) { s.value = o[s.dataset.k]; }); draw();
+    });
+    var wrap = h('div', { class: 'mx-col' }, pv, h('div', { class: 'mx-row' }, rnd), h('div', { class: 'mx-grid', style: 'grid-template-columns:1fr 1fr' }, sel('shape', SHAPES, T('الشكل', 'Shape')), sel('eyes', EYES, T('العيون', 'Eyes')), sel('mouth', MOUTHS, T('الفم', 'Mouth')), sel('brows', BROWS, T('الحواجب', 'Brows')), sel('acc', ACCS, T('إكسسوار', 'Accessory'))),
+      h('div', { class: 'mx-lbl' }, T('اللون', 'Color')), sw, h('div', { class: 'mx-row' }, custom, h('label', { class: 'mx-row' }, gr, T('تدرج لامع', 'Glossy gradient'))));
+    setTimeout(draw, 0); return wrap;
+  }
+
+  /* ===== 3. Text sticker ===== */
+  var FONTS = [['Noto Sans Arabic, Arial Black, sans-serif', T('عريض', 'Bold sans')], ['Impact, Haettenschweiler, sans-serif', 'Impact'], ['Georgia, serif', T('سيريف', 'Serif')], ['"Courier New", monospace', T('آلة كاتبة', 'Mono')], ['"Comic Sans MS", cursive', 'Comic'], ['Tahoma, sans-serif', 'Tahoma']];
+  function tabText() {
+    var o = MX.get('textsticker', { t: 'تمام يا هندسة', font: 0, fg: '#ffffff', bg: '#e11d48', shape: 'bubble', stroke: '#000000' });
+    var pv = h('div', { class: 'mx-pvw' });
+    function draw() {
+      MX.set('textsticker', o);
+      var c = newCv(), x = c.getContext('2d'), lines = (o.t || ' ').split('\n').slice(0, 4);
+      var fam = FONTS[o.font][0]; var size = 150;
+      x.font = '800 ' + size + 'px ' + fam;
+      var mw = Math.max.apply(null, lines.map(function (l) { return x.measureText(l).width; }));
+      size = Math.max(36, Math.min(190, size * (410 / Math.max(mw, 1)), 380 / lines.length)); x.font = '800 ' + size + 'px ' + fam;
+      var th = size * 1.15 * lines.length;
+      if (o.shape !== 'none') {
+        x.fillStyle = o.bg; x.beginPath();
+        var pw = Math.min(480, Math.max.apply(null, lines.map(function (l) { return x.measureText(l).width; })) + 70), ph = th + 50, px = (S - pw) / 2, py = (S - ph) / 2;
+        if (o.shape === 'circle') x.ellipse(S / 2, S / 2, Math.max(pw, ph) / 2 + 10, Math.max(pw, ph) / 2 + 10, 0, 0, 7);
+        else if (o.shape === 'rounded') x.roundRect ? x.roundRect(px, py, pw, ph, 60) : x.rect(px, py, pw, ph);
+        else { x.roundRect ? x.roundRect(px, py, pw, ph, 50) : x.rect(px, py, pw, ph); x.moveTo(S / 2 - 20, py + ph - 2); x.lineTo(S / 2 - 50, py + ph + 40); x.lineTo(S / 2 + 20, py + ph - 2); }
+        x.fill();
+      }
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.lineJoin = 'round';
+      lines.forEach(function (l, i) { var y = S / 2 - th / 2 + size * 1.15 * (i + 0.5); x.lineWidth = size / 7; x.strokeStyle = o.stroke; if (o.shape === 'none') x.strokeText(l, S / 2, y); x.fillStyle = o.fg; x.fillText(l, S / 2, y); });
+      setCur(o.shape === 'none' ? outline(c, 4, '#fff') : c, pv);
+    }
+    var ta = h('textarea', { class: 'mx-in', rows: 2, maxlength: 80, oninput: function () { o.t = ta.value; draw(); } }); ta.value = o.t;
+    var fs = h('select', { class: 'mx-in', onchange: function () { o.font = +fs.value; draw(); } }, FONTS.map(function (f, i) { return h('option', { value: i, selected: o.font === i }, f[1]); }));
+    var ss = h('select', { class: 'mx-in', onchange: function () { o.shape = ss.value; draw(); } }, [['bubble', T('فقاعة', 'Bubble')], ['rounded', T('مستطيل', 'Rounded')], ['circle', T('دايرة', 'Circle')], ['none', T('من غير خلفية', 'No background')]].map(function (s) { return h('option', { value: s[0], selected: o.shape === s[0] }, s[1]); }));
+    function col(k, l) { var i = h('input', { type: 'color', value: o[k], oninput: function () { o[k] = i.value; draw(); } }); return h('label', { class: 'mx-row' }, i, l); }
+    var wrap = h('div', { class: 'mx-col' }, pv, ta, h('div', { class: 'mx-row' }, fs, ss), h('div', { class: 'mx-row' }, col('fg', T('لون الكلام', 'Text')), col('bg', T('الخلفية', 'Bubble')), col('stroke', T('الحد', 'Edge'))));
+    setTimeout(draw, 0); return wrap;
+  }
+
+  /* ===== 4. Photo sticker ===== */
+  function tabImage() {
+    var o = { mask: 'circle', outl: true, cap: '', zoom: 1, img: null };
+    var pv = h('div', { class: 'mx-pvw' }, h('div', { class: 'mx-lbl' }, T('اختار صورة', 'Choose a photo')));
+    var cap = h('input', { class: 'mx-in', placeholder: T('كلام على الملصق (اختياري)', 'Caption (optional)'), oninput: function () { o.cap = cap.value; draw(); } });
+    var file = h('input', { type: 'file', accept: 'image/*', onchange: function () { var f = file.files[0]; if (!f) return; var im = new Image(); im.onload = function () { o.img = im; draw(); }; im.src = URL.createObjectURL(f); } });
+    var mask = h('select', { class: 'mx-in', onchange: function () { o.mask = mask.value; draw(); } }, [['circle', T('دايرة', 'Circle')], ['rounded', T('مستطيل مدور', 'Rounded')], ['square', T('مربع', 'Square')], ['star', T('نجمة', 'Star')], ['heart', T('قلب', 'Heart')]].map(function (m) { return h('option', { value: m[0] }, m[1]); }));
+    var zoom = h('input', { type: 'range', min: 1, max: 3, step: 0.05, value: 1, oninput: function () { o.zoom = +zoom.value; draw(); } });
+    var ol = h('input', { type: 'checkbox', checked: true, onchange: function () { o.outl = ol.checked; draw(); } });
+    function draw() {
+      if (!o.img) return; var c = newCv(), x = c.getContext('2d'), m = 24, sz = S - m * 2;
+      x.save(); x.beginPath();
+      if (o.mask === 'circle') x.arc(S / 2, S / 2, sz / 2, 0, 7);
+      else if (o.mask === 'rounded') { x.roundRect ? x.roundRect(m, m, sz, sz, 90) : x.rect(m, m, sz, sz); }
+      else if (o.mask === 'star') { for (var i = 0; i < 10; i++) { var r = i % 2 ? sz * 0.24 : sz * 0.52, a = -Math.PI / 2 + i * Math.PI / 5; x[i ? 'lineTo' : 'moveTo'](S / 2 + Math.cos(a) * r, S / 2 + Math.sin(a) * r); } x.closePath(); }
+      else if (o.mask === 'heart') { var t = new Path2D('M256 470C60 330 40 160 150 110C206 86 246 120 256 150C266 120 306 86 362 110C472 160 452 330 256 470Z'); x.clip(t); }
+      else x.rect(m, m, sz, sz);
+      if (o.mask !== 'heart') x.clip();
+      var iw = o.img.width, ih = o.img.height, sc = Math.max(S / iw, S / ih) * o.zoom; x.drawImage(o.img, (S - iw * sc) / 2, (S - ih * sc) / 2, iw * sc, ih * sc); x.restore();
+      var res = o.outl ? outline(c, 10, '#fff') : c;
+      if (o.cap) { var y = res.getContext('2d'); y.font = '800 56px Noto Sans Arabic, Arial Black, sans-serif'; y.textAlign = 'center'; y.lineJoin = 'round'; y.lineWidth = 10; y.strokeStyle = '#000'; y.strokeText(o.cap, S / 2, S - 36, 460); y.fillStyle = '#fff'; y.fillText(o.cap, S / 2, S - 36, 460); }
+      setCur(res, pv);
+    }
+    return h('div', { class: 'mx-col' }, file, pv, h('div', { class: 'mx-row' }, mask, h('label', { class: 'mx-row' }, ol, T('حد أبيض', 'Outline'))), h('label', { class: 'mx-col' }, h('span', { class: 'mx-lbl' }, T('تكبير', 'Zoom')), zoom), cap);
+  }
+
+  /* ===== 5. library ===== */
+  function tabLib() {
+    var wrap = h('div', { class: 'mx-col' });
+    function render() {
+      wrap.replaceChildren();
+      var l = lib();
+      var top = h('div', { class: 'mx-row' },
+        MX.btn(T('تصدير المكتبة', 'Export library'), function () { MX.download(new Blob([JSON.stringify(l)], { type: 'application/json' }), 'message-stickers.json'); }, 'sm'),
+        h('label', { class: 'mx-b sm' }, T('استيراد', 'Import'), h('input', { type: 'file', accept: '.json', style: 'display:none', onchange: function (e) { var f = e.target.files[0]; if (!f) return; f.text().then(function (t) { try { var j = JSON.parse(t); if (Array.isArray(j)) { saveLib(j.filter(function (x) { return x && typeof x.d === 'string' && x.d.indexOf('data:image/') === 0; }).concat(lib())); render(); MX.toast(T('تم الاستيراد', 'Imported')); } } catch (er) { MX.toast(T('ملف غير صالح', 'Invalid file')); } }); } })));
+      wrap.append(top);
+      if (!l.length) { wrap.append(h('div', { class: 'mx-lbl', style: 'padding:24px;text-align:center' }, T('مكتبتك فاضية. اعمل ملصق واضغط "حفظ".', 'Your library is empty. Make a sticker and press Save.'))); return; }
+      var g = h('div', { class: 'mx-lib' });
+      l.forEach(function (s, i) {
+        var im = h('img', { src: s.d, alt: 'sticker', class: 'mx-ls', onclick: function () { sendData(s.d); } });
+        var del = h('button', { type: 'button', class: 'mx-del', 'aria-label': T('حذف', 'Delete'), onclick: function (e) { e.stopPropagation(); var a = lib(); a.splice(i, 1); saveLib(a); render(); } }, '✕');
+        g.append(h('div', { class: 'mx-lw' }, im, del));
+      });
+      wrap.append(g, h('div', { class: 'mx-lbl' }, T('اضغط على ملصق لإرساله في المحادثة المفتوحة', 'Tap a sticker to send it in the open chat')));
+    }
+    render(); wrap.refresh = render; return wrap;
+  }
+  function dataToFile(d) { return fetch(d).then(function (r) { return r.blob(); }).then(function (b) { return new File([b], 'sticker.' + (b.type.split('/')[1] || 'png'), { type: b.type }); }); }
+  function sendData(d) { dataToFile(d).then(function (f) { if (MX.sendFile(f, 'sticker')) { MX.toast(T('اتبعت كملصق', 'Sent as sticker')); if (studio) studio.close(); } }); }
+
+  /* ===== 6. animate + sound -> video sticker ===== */
+  var SOUNDS = {
+    none: [T('من غير صوت', 'Silent'), null],
+    pop: [T('بوب', 'Pop'), function (a, t) { var o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(700, t); o.frequency.exponentialRampToValueAtTime(120, t + 0.12); g.gain.setValueAtTime(0.7, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15); o.connect(g); return [o, g, t, t + 0.2]; }],
+    boing: [T('بوينج', 'Boing'), function (a, t) { var o = a.createOscillator(), g = a.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(700, t + 0.1); o.frequency.exponentialRampToValueAtTime(200, t + 0.5); var l = a.createOscillator(), lg = a.createGain(); l.frequency.value = 22; lg.gain.value = 30; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + 0.6); g.gain.setValueAtTime(0.6, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.6); o.connect(g); return [o, g, t, t + 0.6]; }],
+    ding: [T('دينج', 'Ding'), function (a, t) { var o = a.createOscillator(), g = a.createGain(); o.type = 'triangle'; o.frequency.value = 1320; g.gain.setValueAtTime(0.7, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.2); o.connect(g); return [o, g, t, t + 1.3]; }],
+    coin: [T('عملة', 'Coin'), function (a, t) { var o = a.createOscillator(), g = a.createGain(); o.type = 'square'; o.frequency.setValueAtTime(988, t); o.frequency.setValueAtTime(1319, t + 0.09); g.gain.setValueAtTime(0.25, t); g.gain.setValueAtTime(0.25, t + 0.35); g.gain.exponentialRampToValueAtTime(0.001, t + 0.5); o.connect(g); return [o, g, t, t + 0.5]; }],
+    wow: [T('واااو', 'Wow'), function (a, t) { var o = a.createOscillator(), g = a.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(300, t); o.frequency.linearRampToValueAtTime(900, t + 0.35); o.frequency.linearRampToValueAtTime(400, t + 0.9); var f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1400; g.gain.setValueAtTime(0.35, t); g.gain.linearRampToValueAtTime(0.0001, t + 0.95); o.connect(f); f.connect(g); return [o, g, t, t + 1]; }],
+    sad: [T('ترومبون حزين', 'Sad trombone'), function (a, t) { var o = a.createOscillator(), g = a.createGain(); o.type = 'sawtooth'; [[233, 0], [220, 0.4], [208, 0.8]].forEach(function (n) { o.frequency.setValueAtTime(n[0], t + n[1]); }); o.frequency.linearRampToValueAtTime(150, t + 1.8); var f = a.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 900; g.gain.setValueAtTime(0.4, t); g.gain.linearRampToValueAtTime(0.0001, t + 1.8); o.connect(f); f.connect(g); return [o, g, t, t + 1.9]; }],
+    laugh: [T('ضحكة', 'Laugh'), function (a, t) { var o = a.createOscillator(), g = a.createGain(); o.type = 'sawtooth'; for (var i = 0; i < 6; i++) { o.frequency.setValueAtTime(420 - i * 18, t + i * 0.16); g.gain.setValueAtTime(0.4, t + i * 0.16); g.gain.exponentialRampToValueAtTime(0.02, t + i * 0.16 + 0.12); } var f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 900; o.connect(f); f.connect(g); return [o, g, t, t + 1.1]; }],
+    whoosh: [T('ووش', 'Whoosh'), function (a, t) { var n = a.createBufferSource(), b = a.createBuffer(1, a.sampleRate * 0.8, a.sampleRate), d = b.getChannelData(0); for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; n.buffer = b; var f = a.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(3500, t + 0.6); var g = a.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.8, t + 0.3); g.gain.linearRampToValueAtTime(0.0001, t + 0.8); n.connect(f); f.connect(g); return [n, g, t, t + 0.8]; }],
+    drum: [T('طبلة', 'Drum'), function (a, t) { var o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(160, t); o.frequency.exponentialRampToValueAtTime(40, t + 0.25); g.gain.setValueAtTime(1, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.35); o.connect(g); return [o, g, t, t + 0.4]; }],
+    magic: [T('سحر', 'Magic'), function (a, t) { var g = a.createGain(); g.gain.value = 0.3; var last; [1046, 1318, 1568, 2093, 2637].forEach(function (fq, i) { var o = a.createOscillator(), e = a.createGain(); o.type = 'sine'; o.frequency.value = fq; e.gain.setValueAtTime(0.0001, t + i * 0.09); e.gain.linearRampToValueAtTime(0.8, t + i * 0.09 + 0.02); e.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.09 + 0.5); o.connect(e); e.connect(g); o.start(t + i * 0.09); o.stop(t + i * 0.09 + 0.6); }); return [null, g, t, t + 1]; }],
+    kiss: [T('بوسة', 'Smooch'), function (a, t) { var o = a.createOscillator(), g = a.createGain(); o.frequency.setValueAtTime(1500, t); o.frequency.exponentialRampToValueAtTime(400, t + 0.07); g.gain.setValueAtTime(0.6, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.1); o.connect(g); return [o, g, t, t + 0.12]; }]
+  };
+  var ANIMS = {
+    bounce: [T('نط', 'Bounce'), function (p) { return { y: -Math.abs(Math.sin(p * Math.PI * 3)) * 90, s: 1 + Math.abs(Math.sin(p * Math.PI * 3)) * 0.05 }; }],
+    shake: [T('رعشة', 'Shake'), function (p) { return { x: Math.sin(p * 60) * 24 * (1 - p * 0.5), r: Math.sin(p * 40) * 0.08 }; }],
+    spin: [T('لف', 'Spin'), function (p) { return { r: p * Math.PI * 4 }; }],
+    pulse: [T('نبض', 'Pulse'), function (p) { return { s: 1 + Math.sin(p * Math.PI * 6) * 0.18 }; }],
+    wobble: [T('تمايل', 'Wobble'), function (p) { return { r: Math.sin(p * Math.PI * 6) * 0.35 }; }],
+    zoom: [T('زووم', 'Zoom in'), function (p) { var e = Math.min(1, p * 2.2); return { s: 0.2 + 0.8 * (1 - Math.pow(1 - e, 3)) + Math.sin(p * 12) * 0.03 * p }; }],
+    flip: [T('قلب', 'Flip'), function (p) { return { sx: Math.cos(p * Math.PI * 4) }; }],
+    float: [T('طفو', 'Float'), function (p) { return { y: Math.sin(p * Math.PI * 4) * 40, r: Math.sin(p * Math.PI * 2) * 0.1 }; }]
+  };
+  function renderVideo(src, animKey, soundKey, bg, secs, onProgress, micBlob) {
+    return new Promise(function (resolve, reject) {
+      var pre = Promise.resolve(null), wantAudio = (SOUNDS[soundKey] && SOUNDS[soundKey][1]) || micBlob;
+      if (wantAudio) { var tc = new (window.AudioContext || window.webkitAudioContext)(); pre = Promise.race([tc.resume().then(function () { return tc.state === 'running' ? tc : null; }), new Promise(function (r) { setTimeout(function () { r(null); }, 600); })]).then(function (c) { if (!c) { tc.close(); MX.toast(T('المتصفح منع الصوت، هيطلع من غير صوت. دوس تاني.', 'Browser blocked audio; making it silent. Try again.')); } return c; }); }
+      pre.then(function (preCtx) { run(preCtx, !!wantAudio && !!preCtx); });
+      function run(preCtx, audioOk) {
+      var W = 384, cv = newCv(W, W), x = cv.getContext('2d'), fps = 30, total = secs * 1000;
+      var stream = cv.captureStream(fps), actx = null, nodes = [];
+      var snd = SOUNDS[soundKey];
+      var finishAudio = Promise.resolve();
+      if (audioOk) {
+        actx = preCtx; var dest = actx.createMediaStreamDestination();
+        if (snd && snd[1]) { var n = snd[1](actx, actx.currentTime + 0.05); var gn = n[1]; gn.connect(dest); if (n[0]) n[0].start(n[2]); if (n[0] && n[0].stop) n[0].stop(n[3]); }
+        if (micBlob) finishAudio = micBlob.arrayBuffer().then(function (ab) { return actx.decodeAudioData(ab); }).then(function (buf) { var bs = actx.createBufferSource(); bs.buffer = buf; bs.connect(dest); bs.start(actx.currentTime + 0.05); }).catch(function () {});
+        dest.stream.getAudioTracks().forEach(function (t) { stream.addTrack(t); });
+      }
+      var mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'].filter(function (m) { return window.MediaRecorder && MediaRecorder.isTypeSupported(m); })[0];
+      if (!mime) return reject(new Error('no recorder'));
+      var rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 1800000 }), chunks = [];
+      rec.ondataavailable = function (e) { if (e.data.size) chunks.push(e.data); };
+      rec.onstop = function () { if (actx) actx.close(); resolve(new Blob(chunks, { type: mime.split(';')[0] })); };
+      var fn = ANIMS[animKey][1], t0 = null;
+      function frame(ts) {
+        if (!t0) t0 = ts; var el = ts - t0, p = Math.min(1, el / total), a = fn(p);
+        x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = bg; x.fillRect(0, 0, W, W);
+        x.translate(W / 2 + (a.x || 0) * W / S, W / 2 + (a.y || 0) * W / S); x.rotate(a.r || 0); x.scale((a.s || 1) * (a.sx == null ? 1 : a.sx), a.s || 1);
+        x.drawImage(src, -W * 0.45, -W * 0.45, W * 0.9, W * 0.9);
+        if (onProgress) onProgress(p);
+        if (p < 1) requestAnimationFrame(frame); else setTimeout(function () { finishAudio.then(function () { rec.stop(); }); }, 120);
+      }
+      rec.start(); requestAnimationFrame(frame);
+      }
+    });
+  }
+  function openAnimator(srcCanvas) {
+    var o = { anim: 'bounce', sound: 'pop', bg: '#1c1b19', secs: 3, mic: null };
+    var pv = h('div', { class: 'mx-pvw' }, preview(srcCanvas)), prog = h('div', { class: 'mx-lbl' }), vid = null, blob = null;
+    var as = h('select', { class: 'mx-in', onchange: function () { o.anim = as.value; } }, Object.keys(ANIMS).map(function (k) { return h('option', { value: k }, ANIMS[k][0]); }));
+    var ss = h('select', { class: 'mx-in', onchange: function () { o.sound = ss.value; } }, Object.keys(SOUNDS).map(function (k) { return h('option', { value: k, selected: k === 'pop' }, SOUNDS[k][0]); }));
+    ss.append(h('option', { value: 'mic' }, T('صوتي (تسجيل)', 'My voice (record)')), h('option', { value: 'file' }, T('ملف صوت من جهازي', 'Audio file')));
+    var bg = h('input', { type: 'color', value: o.bg, oninput: function () { o.bg = bg.value; } });
+    var secs = h('select', { class: 'mx-in', onchange: function () { o.secs = +secs.value; } }, [2, 3, 4, 5].map(function (n) { return h('option', { value: n, selected: n === 3 }, n + 's'); }));
+    var extra = h('div', null), micInfo = h('span', { class: 'mx-lbl' });
+    var filein = h('input', { type: 'file', accept: 'audio/*', style: 'display:none', onchange: function () { if (filein.files[0]) { o.mic = filein.files[0]; micInfo.textContent = '✓ ' + filein.files[0].name; } } });
+    ss.addEventListener('change', function () {
+      extra.replaceChildren();
+      if (ss.value === 'file') { extra.append(MX.btn(T('اختار ملف صوت', 'Choose audio'), function () { filein.click(); }, 'sm'), micInfo, filein); }
+      if (ss.value === 'mic') {
+        var recBtn = MX.btn('🎙️ ' + T('ابدأ التسجيل', 'Start recording'), null, 'sm'), mr = null, ch = [];
+        recBtn.onclick = function () {
+          if (mr && mr.state === 'recording') { mr.stop(); return; }
+          navigator.mediaDevices.getUserMedia({ audio: true }).then(function (st) { ch = []; mr = new MediaRecorder(st); mr.ondataavailable = function (e) { ch.push(e.data); }; mr.onstop = function () { st.getTracks().forEach(function (t) { t.stop(); }); o.mic = new Blob(ch, { type: mr.mimeType }); micInfo.textContent = '✓ ' + T('تم التسجيل', 'Recorded'); recBtn.textContent = '🎙️ ' + T('سجل تاني', 'Record again'); }; mr.start(); recBtn.textContent = '⏹ ' + T('وقف', 'Stop'); setTimeout(function () { if (mr.state === 'recording') mr.stop(); }, 5000); }).catch(function () { MX.toast(T('مفيش إذن للميكروفون', 'Microphone not allowed')); });
+        };
+        extra.append(recBtn, micInfo);
+      }
+    });
+    var actions = h('div', { class: 'mx-row' });
+    var go = MX.btn('▶ ' + T('اعمل المعاينة', 'Render preview'), function () {
+      go.disabled = true; prog.textContent = T('جاري التصوير…', 'Rendering…');
+      var sk = o.sound === 'mic' || o.sound === 'file' ? 'none' : o.sound;
+      renderVideo(srcCanvas, o.anim, sk, o.bg, o.secs, function (p) { prog.textContent = Math.round(p * 100) + '%'; }, (o.sound === 'mic' || o.sound === 'file') ? o.mic : null).then(function (b) {
+        blob = b; go.disabled = false; prog.textContent = T('جاهز ', 'Ready ') + (b.size / 1024 | 0) + 'KB';
+        vid = h('video', { src: URL.createObjectURL(b), controls: true, autoplay: true, loop: true, playsinline: true, style: 'width:240px;height:240px;border-radius:16px;background:#000' }); pv.replaceChildren(vid);
+        actions.replaceChildren(MX.btn('📤 ' + T('ابعته في الشات', 'Send in chat'), function () { var ext = b.type.indexOf('mp4') > -1 ? 'mp4' : 'webm'; if (MX.sendFile(new File([b], 'sticker.' + ext, { type: b.type }), 'media')) { MX.toast(T('اتبعت', 'Sent')); m.close(); if (studio) studio.close(); } }, 'pri'), MX.btn('⬇ ' + T('تحميل', 'Download'), function () { MX.download(b, 'sticker.' + (b.type.indexOf('mp4') > -1 ? 'mp4' : 'webm')); }));
+      }).catch(function () { go.disabled = false; prog.textContent = T('المتصفح مش بيدعم التسجيل', 'Recording not supported in this browser'); });
+    }, 'pri');
+    var m = MX.modal(T('ملصق متحرك بصوت', 'Animated sticker with sound'), h('div', { class: 'mx-col' }, pv, h('div', { class: 'mx-row' }, h('label', { class: 'mx-col' }, h('span', { class: 'mx-lbl' }, T('الحركة', 'Motion')), as), h('label', { class: 'mx-col' }, h('span', { class: 'mx-lbl' }, T('الصوت', 'Sound')), ss), h('label', { class: 'mx-col' }, h('span', { class: 'mx-lbl' }, T('المدة', 'Length')), secs), h('label', { class: 'mx-col' }, h('span', { class: 'mx-lbl' }, T('الخلفية', 'Background')), bg)), extra, h('div', { class: 'mx-row' }, go, prog), actions, h('div', { class: 'mx-lbl' }, T('بيتبعت كفيديو قصير لأن الملصقات العادية صور بس.', 'Sent as a short video, since normal stickers are images only.'))));
+  }
+
+  /* ===== studio shell ===== */
+  var studio = null;
+  MX.openStudio = function (start) {
+    if (studio) studio.close();
+    var tabs = [['mix', '🧬 ' + T('دمج إيموجي', 'Emoji mixer'), tabMix], ['design', '🎨 ' + T('صمم إيموجي', 'Design emoji'), tabDesign], ['text', '🔤 ' + T('ملصق كلام', 'Text sticker'), tabText], ['photo', '🖼️ ' + T('من صورة', 'From photo'), tabImage], ['lib', '📚 ' + T('مكتبتي', 'My stickers'), tabLib]];
+    var body = h('div', { class: 'mx-col' }), bar = h('div', { class: 'mx-et' }), content = h('div', null), libEl = null;
+    var actions = h('div', { class: 'mx-row mx-sticky' });
+    function show(id) {
+      cur = null; content.replaceChildren(); var t = tabs.filter(function (x) { return x[0] === id; })[0]; var el = t[2](); content.append(el); libEl = id === 'lib' ? el : null;
+      bar.querySelectorAll('button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === id); });
+      actions.style.display = id === 'lib' ? 'none' : 'flex'; MX.set('studio.tab', id);
+    }
+    tabs.forEach(function (t) { bar.append(h('button', { type: 'button', class: 'mx-b sm', 'data-t': t[0], onclick: function () { show(t[0]); } }, t[1])); });
+    function need() { if (!cur) { MX.toast(T('اعمل ملصق الأول', 'Make a sticker first')); return false; } return true; }
+    actions.append(
+      MX.btn('📤 ' + T('ابعت كملصق', 'Send as sticker'), function () { if (!need()) return; toFile(cur, 'sticker').then(function (f) { if (MX.sendFile(f, 'sticker')) { MX.toast(T('اتبعت كملصق', 'Sent as sticker')); studio.close(); } }); }, 'pri'),
+      MX.btn('💾 ' + T('حفظ في مكتبتي', 'Save'), function () { if (!need()) return; var l = lib(); l.unshift({ d: thumb(cur, 320), t: Date.now() }); saveLib(l); MX.toast(T('اتحفظ في مكتبتك', 'Saved to your library')); }),
+      MX.btn('🎬 ' + T('حرّكه وضيف صوت', 'Animate + sound'), function () { if (need()) openAnimator(cur); }),
+      MX.btn('⬇ PNG', function () { if (need()) MX.canvasBlob(cur).then(function (b) { MX.download(b, 'sticker.png'); }); }),
+      MX.btn('📋 ' + T('نسخ', 'Copy'), function () { if (!need()) return; MX.canvasBlob(cur).then(function (b) { try { navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]).then(function () { MX.toast(T('اتنسخ', 'Copied')); }); } catch (e) { MX.toast(T('النسخ مش مدعوم', 'Copy not supported')); } }); }));
+    body.append(bar, content, actions);
+    studio = MX.modal(T('استوديو الملصقات والإيموجي', 'Sticker & emoji studio'), body, { wide: true, onclose: function () { studio = null; } });
+    show(start || MX.get('studio.tab', 'mix'));
+  };
+
+  MX.css([
+    '.mx-col{display:flex;flex-direction:column;gap:10px}',
+    '.mx-pvw{display:flex;align-items:center;justify-content:center;min-height:256px;background:repeating-conic-gradient(#8883 0 25%,#0000 0 50%) 0 0/20px 20px;border-radius:16px}',
+    '.mx-pv{width:256px;height:256px;max-width:100%}',
+    '.mx-big{font-size:34px;background:var(--muted,#2a2926);border:2px solid transparent;border-radius:18px;width:68px;height:68px;cursor:pointer;font-family:' + FONT + '}',
+    '.mx-big.on,.mx-et .mx-b.on{outline:2px solid var(--primary,#d4a84b)}',
+    '.mx-sw{width:28px;height:28px;border-radius:50%;border:2px solid #fff6;cursor:pointer}',
+    '.mx-lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px}',
+    '.mx-lw{position:relative;background:var(--muted,#2a2926);border-radius:14px;padding:4px}',
+    '.mx-ls{width:100%;aspect-ratio:1;object-fit:contain;cursor:pointer;display:block}',
+    '.mx-del{position:absolute;top:2px;inset-inline-end:2px;background:#000a;color:#fff;border:0;border-radius:50%;width:20px;height:20px;font-size:10px;cursor:pointer}',
+    '.mx-sticky{position:sticky;bottom:-14px;background:var(--popover,#1c1b19);padding:8px 0;border-top:1px solid var(--border,#444)}'
+  ].join('\n'));
+
+  MX.feature('sticker.mix', 'دمج إيموجيين في ملصق واحد (7 طرق دمج + عشوائي + حد أبيض)', 'Merge two emojis into one sticker (7 blend styles, random, outline)');
+  MX.feature('sticker.design', 'مصمم إيموجي جديد: 8 أشكال × 11 عيون × 10 أفواه × حواجب × 13 إكسسوار + ألوان وتدرج وعشوائي', 'New emoji designer: 8 shapes, 11 eyes, 10 mouths, brows, 13 accessories, colors, random');
+  MX.feature('sticker.text', 'ملصق كلام (خطوط وألوان وخلفيات، عربي وإنجليزي)', 'Text stickers (fonts, colors, backgrounds)');
+  MX.feature('sticker.photo', 'ملصق من صورة بقناع دايرة/نجمة/قلب وحد وكلام', 'Photo to sticker with circle/star/heart mask, outline, caption');
+  MX.feature('sticker.send', 'إرسال الملصق مباشرة في الشات المفتوح (بيستخدم رفع الملصقات بتاع الموقع)', 'Send a sticker straight into the open chat');
+  MX.feature('sticker.lib', 'مكتبة ملصقاتي: حفظ، إرسال بضغطة، حذف، تصدير واستيراد', 'My stickers library: save, one-tap send, delete, export/import');
+  MX.feature('sticker.anim', 'ملصق متحرك بصوت: 8 حركات و12 صوت جاهز، أو صوتك، أو ملف صوت، أو من غير صوت (يتبعت كفيديو)', 'Animated sticker: 8 motions, 12 built-in sounds, your voice, audio file or silent (sent as video)');
+  MX.feature('sticker.copy', 'نسخ الملصق كصورة أو تحميله PNG', 'Copy sticker as image or download PNG');
+});
