@@ -4352,3 +4352,184 @@ window.__mx && window.__mx.module('utils2', function (MX) {
   MX.addTool({ id: 'diff', group: 'tools', icon: '🔍', ar: 'قارن نصين وشوف الفرق', en: 'Compare two texts', run: diffUi });
   MX.feature('diff', 'مقارنة نصين سطر بسطر: اللي اتمسح أحمر واللي اتضاف أخضر', 'Line-by-line text compare: removed in red, added in green');
 });
+/* emoji cipher, arabic wordle, anagram, flag quiz */
+window.__mx && window.__mx.module('games3', function (MX) {
+  var h = MX.h, T = MX.T;
+  var G = MX.games = MX.games || {};
+
+  /* ---------- emoji cipher ---------- */
+  var emap = { a: '🍎', b: '🍌', c: '🐱', d: '🐶', e: '🥚', f: '🐸', g: '🍇', h: '🏠', i: '🍦', j: '🧃', k: '🔑', l: '🦁', m: '🌙', n: '🎵', o: '🍊', p: '🍕', q: '👑', r: '🌈', s: '⭐', t: '🌴', u: '☂', v: '🌋', w: '🌊', x: '❌', y: '🪀', z: '⚡', ' ': '➖' };
+  var rmap = {};
+  Object.keys(emap).forEach(function (k) { rmap[emap[k]] = k; });
+  G.cipher = {
+    enc: function (s) { return s.toLowerCase().split('').map(function (c) { return emap[c] || c; }).join(''); },
+    dec: function (s) { var out = '', emos = s.match(/\p{Extended_Pictographic}|➖|./gsu) || []; emos.forEach(function (e) { out += rmap[e] != null ? rmap[e] : e; }); return out; }
+  };
+  function cipherUi() {
+    var ta = h('textarea', { class: 'mx-in', rows: '3', style: 'width:100%', placeholder: 'write in english letters…' });
+    var out = h('div', { style: 'font-size:20px;text-align:center;word-break:break-all;min-height:30px' });
+    MX.modal(T('شفرة الإيموجي 🔐', 'Emoji cipher 🔐'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-lbl' }, T('بيحول الكلام الإنجليزي لشفرة إيموجي سرية، وصحابك يفكوها بنفس الأداة', 'Turns English text into a secret emoji code; friends decode with the same tool')),
+      ta, out,
+      h('div', { class: 'mx-row', style: 'gap:6px' },
+        h('button', { type: 'button', class: 'mx-b', style: 'flex:1', onclick: function () { out.textContent = G.cipher.enc(ta.value); } }, T('شفّر 🔒', 'Encode 🔒')),
+        h('button', { type: 'button', class: 'mx-b', style: 'flex:1', onclick: function () { out.textContent = G.cipher.dec(ta.value); } }, T('فك 🔓', 'Decode 🔓')),
+        h('button', { type: 'button', class: 'mx-b', style: 'flex:1', onclick: function () { if (out.textContent) { MX.insert(out.textContent); MX.toast(T('اتنسخ للرسالة', 'Copied to message')); } } }, T('ابعت', 'Send')))));
+  }
+  MX.addTool({ id: 'cipher', group: 'chat', icon: '🔐', ar: 'شفرة الإيموجي السرية', en: 'Secret emoji cipher', run: cipherUi });
+  MX.feature('cipher', 'شفرة سرية بتحول الكلام لإيموجيات وترجعها تاني، للعب مع صحابك', 'Secret cipher turning text into emoji and back, to play with friends');
+
+  /* ---------- arabic wordle ---------- */
+  var wWords = ['قلم', 'كتاب', 'باب', 'قمر', 'شمس', 'بحر', 'جبل', 'ورد', 'لعب', 'فول', 'خبز', 'لبن', 'عسل', 'نمر', 'أسد', 'فيل', 'حوت', 'دب', 'فرح', 'حلم', 'نجم', 'سيف', 'عقل', 'قلب', 'روح', 'نور', 'طير', 'عنب', 'تمر', 'زيت'];
+  var wl = G.wordle = {
+    s: null,
+    start: function () {
+      var w = wWords[Math.floor(Math.random() * wWords.length)];
+      wl.s = { w: w, tries: [], max: 6, done: false, won: false };
+      return wl.s;
+    },
+    mark: function (guess, word) {
+      var g = guess.split(''), w = word.split(''), res = g.map(function () { return 0; }), used = w.map(function () { return false; });
+      g.forEach(function (c, i) { if (w[i] === c) { res[i] = 2; used[i] = true; } });
+      g.forEach(function (c, i) {
+        if (res[i] === 2) return;
+        for (var j = 0; j < w.length; j++) if (!used[j] && w[j] === c) { res[i] = 1; used[j] = true; break; }
+      });
+      return res;
+    },
+    guess: function (word) {
+      var s = wl.s; if (!s || s.done) return null;
+      word = word.trim();
+      if (word.length !== s.w.length) return { err: 'len' };
+      var marks = wl.mark(word, s.w);
+      s.tries.push({ w: word, m: marks });
+      if (word === s.w) { s.done = true; s.won = true; }
+      else if (s.tries.length >= s.max) s.done = true;
+      return { marks: marks, done: s.done, won: s.won, left: s.max - s.tries.length, answer: s.done ? s.w : null };
+    }
+  };
+  function wordleUi() {
+    wl.start();
+    var board = h('div', { class: 'mx-col', style: 'gap:4px;align-items:center' });
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center' }, T('خمّن الكلمة (من ٢ لـ ٣ حروف) في ٦ محاولات', 'Guess the word in 6 tries'));
+    var inp = h('input', { class: 'mx-in', style: 'text-align:center;font-size:20px', maxlength: '4' });
+    function row(t) {
+      var r = h('div', { class: 'mx-row', style: 'gap:4px;justify-content:center' });
+      t.w.split('').forEach(function (c, i) {
+        r.appendChild(h('div', { style: 'width:44px;height:44px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:800;border-radius:6px;color:#fff;background:' + (t.m[i] === 2 ? '#27ae60' : t.m[i] === 1 ? '#d4a017' : '#555') }, c));
+      });
+      return r;
+    }
+    function go() {
+      var r = wl.guess(inp.value);
+      if (!r) return;
+      if (r.err) { st.textContent = T('عدد الحروف غلط', 'Wrong length'); return; }
+      board.appendChild(row({ w: inp.value.trim(), m: r.marks }));
+      inp.value = '';
+      if (r.done) st.textContent = r.won ? T('كسبت! 🎉', 'You win! 🎉') : T('خسرت! الكلمة: ', 'Lost! Word: ') + r.answer;
+      else st.textContent = T('باقي ', 'Left: ') + r.left + T(' محاولات', ' tries');
+    }
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+    MX.modal(T('ووردل عربي 🟩', 'Arabic Wordle 🟩'), h('div', { class: 'mx-col' }, board, st,
+      h('div', { class: 'mx-row' }, inp, h('button', { type: 'button', class: 'mx-b', onclick: go }, T('خمّن', 'Guess'))),
+      h('button', { type: 'button', class: 'mx-b sm', onclick: function () { wl.start(); board.innerHTML = ''; st.textContent = T('كلمة جديدة', 'New word'); } }, T('كلمة جديدة', 'New word'))));
+  }
+  MX.addTool({ id: 'wordle', group: 'tools', icon: '🟩', ar: 'ووردل عربي (خمّن الكلمة)', en: 'Arabic wordle', run: wordleUi });
+  MX.feature('wordle', 'ووردل عربي: خمّن الكلمة في ٦ محاولات بألوان خضرا وصفرا ورمادي', 'Arabic wordle: guess the word in 6 tries with green/yellow/grey hints');
+
+  /* ---------- anagram ---------- */
+  var anWords = ['مدرسة', 'كرة', 'مكتبة', 'حديقة', 'قطار', 'طائرة', 'مستشفى', 'مكتب', 'شارع', 'جامعة', 'سينما', 'ملعب'];
+  var an = G.anagram = {
+    s: null,
+    start: function () {
+      var w = anWords[Math.floor(Math.random() * anWords.length)];
+      var sc = w.split('');
+      do {
+        for (var i = sc.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = sc[i]; sc[i] = sc[j]; sc[j] = t; }
+      } while (sc.join('') === w);
+      an.s = { w: w, sc: sc.join(''), tries: 0, done: false };
+      return an.s;
+    },
+    guess: function (g) {
+      var s = an.s; if (!s || s.done) return null;
+      s.tries++;
+      if (g.trim() === s.w) { s.done = true; return { ok: true, tries: s.tries }; }
+      return { ok: false, tries: s.tries };
+    }
+  };
+  function anUi() {
+    an.start();
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center' });
+    var scr = h('div', { style: 'font-size:32px;font-weight:800;text-align:center;letter-spacing:3px' });
+    var inp = h('input', { class: 'mx-in', style: 'text-align:center;font-size:20px' });
+    function paint() { scr.textContent = an.s.sc.split('').join(' '); st.textContent = T('رتب الحروف وطلّع الكلمة · محاولات: ', 'Unscramble the letters · tries: ') + an.s.tries; }
+    function go() {
+      var r = an.guess(inp.value);
+      if (!r) return;
+      if (r.ok) { st.textContent = T('صح! في ', 'Right! In ') + r.tries + T(' محاولة 🎉', ' tries 🎉'); scr.textContent = an.s.w; }
+      else st.textContent = T('لأ، جرب تاني · محاولات: ', 'No, try again · tries: ') + r.tries;
+      inp.value = ''; inp.focus();
+    }
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
+    paint();
+    MX.modal(T('رتب الحروف 🔀', 'Unscramble 🔀'), h('div', { class: 'mx-col' }, scr, st,
+      h('div', { class: 'mx-row' }, inp, h('button', { type: 'button', class: 'mx-b', onclick: go }, T('جرّب', 'Try'))),
+      h('button', { type: 'button', class: 'mx-b sm', onclick: function () { an.start(); paint(); } }, T('كلمة جديدة', 'New word'))));
+  }
+  MX.addTool({ id: 'anagram', group: 'tools', icon: '🔀', ar: 'رتب الحروف المخلوطة', en: 'Unscramble the letters', run: anUi });
+  MX.feature('anagram', 'كلمة عربية بحروف مخلوطة، رتبها في أقل محاولات', 'Scrambled Arabic word to unscramble in the fewest tries');
+
+  /* ---------- flag quiz ---------- */
+  var flags = [
+    ['🇪🇬', 'مصر'], ['🇸🇦', 'السعودية'], ['🇦🇪', 'الإمارات'], ['🇲🇦', 'المغرب'], ['🇩🇿', 'الجزائر'],
+    ['🇹🇷', 'تركيا'], ['🇫🇷', 'فرنسا'], ['🇩🇪', 'ألمانيا'], ['🇮🇹', 'إيطاليا'], ['🇪🇸', 'إسبانيا'],
+    ['🇬🇧', 'بريطانيا'], ['🇺🇸', 'أمريكا'], ['🇯🇵', 'اليابان'], ['🇧🇷', 'البرازيل'], ['🇮🇳', 'الهند'],
+    ['🇶🇦', 'قطر'], ['🇰🇼', 'الكويت'], ['🇴🇲', 'عمان'], ['🇯🇴', 'الأردن'], ['🇵🇸', 'فلسطين']
+  ];
+  var fq = G.flags = {
+    s: null,
+    start: function (n) {
+      var qs = flags.slice();
+      for (var i = qs.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = qs[i]; qs[i] = qs[j]; qs[j] = t; }
+      fq.s = { qs: qs.slice(0, n || 8), i: 0, ok: 0, done: false };
+      return fq.s;
+    },
+    options: function () {
+      var s = fq.s, cur = s.qs[s.i];
+      var opts = [cur[1]];
+      while (opts.length < 3) { var c = flags[Math.floor(Math.random() * flags.length)][1]; if (opts.indexOf(c) === -1) opts.push(c); }
+      for (var i = opts.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = opts[i]; opts[i] = opts[j]; opts[j] = t; }
+      return { flag: cur[0], opts: opts, c: opts.indexOf(cur[1]) };
+    },
+    answer: function (pick, correct) {
+      var s = fq.s; if (!s || s.done) return null;
+      var right = pick === correct;
+      if (right) s.ok++;
+      s.i++;
+      if (s.i >= s.qs.length) s.done = true;
+      return { right: right, done: s.done, score: s.ok };
+    }
+  };
+  function flagsUi() {
+    fq.start(8);
+    var flagEl = h('div', { style: 'font-size:64px;text-align:center' });
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center' });
+    var opts = h('div', { class: 'mx-col', style: 'gap:6px' });
+    function show() {
+      var s = fq.s;
+      if (s.done) { flagEl.textContent = '🏁'; st.textContent = T('خلصت! ', 'Done! ') + s.ok + '/' + s.qs.length; opts.innerHTML = ''; return; }
+      var q = fq.options();
+      flagEl.textContent = q.flag;
+      st.textContent = T('علم إيه ده؟ · ', 'Which flag? · ') + (s.i + 1) + '/' + s.qs.length;
+      opts.innerHTML = '';
+      q.opts.forEach(function (o, i) {
+        opts.appendChild(h('button', { type: 'button', class: 'mx-b', onclick: function () { fq.answer(i, q.c); show(); } }, o));
+      });
+    }
+    show();
+    MX.modal(T('خمّن الأعلام 🏳', 'Flag quiz 🏳'), h('div', { class: 'mx-col' }, flagEl, st, opts,
+      h('button', { type: 'button', class: 'mx-b sm', onclick: function () { fq.start(8); show(); } }, T('أسئلة جديدة', 'New round'))));
+  }
+  MX.addTool({ id: 'flags', group: 'tools', icon: '🏳', ar: 'خمّن علم الدولة', en: 'Guess the flag', run: flagsUi });
+  MX.feature('flags', 'كويز أعلام ٢٠ دولة (٨ في الجولة) بثلاث اختيارات', 'Flag quiz covering 20 countries, 8 per round, three choices');
+});
