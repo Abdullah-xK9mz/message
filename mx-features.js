@@ -3820,3 +3820,258 @@ window.__mx && window.__mx.module('fun2', function (MX) {
   MX.addTool({ id: 'horoscope', group: 'tools', icon: '🔮', ar: 'حظك النهارده (للتسلية)', en: 'Daily horoscope (for fun)', run: horoUi });
   MX.feature('horoscope', 'حظك النهارده بالأبراج، بيتجدد كل يوم، للتسلية بس', 'Daily horoscope by sign, renews daily, for fun only');
 });
+/* riddles, speed reading, number memory, simon, personality quiz, device panel */
+window.__mx && window.__mx.module('brain', function (MX) {
+  var h = MX.h, T = MX.T;
+  var B = MX.brain = {};
+
+  /* ---------- riddles ---------- */
+  var riddles = [
+    ['حاجة ليها سنان ومش بتعرف تاكل، إيه هي؟', 'المشط'],
+    ['إيه الحاجة اللي كل ما تاخد منها تكبر؟', 'الحفرة'],
+    ['ليها رقبة ومش ليها راس، إيه هي؟', 'الزجاجة'],
+    ['إيه الحاجة اللي بتركض من غير رجلين؟', 'المية'],
+    ['بيت من غير أبواب ولا شبابيك، إيه هو؟', 'بيت العنكبوت (الخيوط)'],
+    ['إيه الشهر اللي فيه ٢٨ يوم؟', 'كل الشهور'],
+    ['حاجة بتكسر من غير ما تتحرك، إيه هي؟', 'الوعد'],
+    ['إيه الحاجة اللي ليها مدينة ومش ليها بيوت؟', 'الخريطة'],
+    ['بتطلع وبتنزل ومكانها ثابت، إيه هي؟', 'السلم'],
+    ['إيه الحاجة اللي كل ما زادت نقصت؟', 'العمر'],
+    ['ليها عين ومش بتشوف، إيه هي؟', 'الإبرة'],
+    ['إيه الحاجة اللي بتسمعك من غير ودن وبترد عليك من غير بق؟', 'الصدى']
+  ];
+  B.riddle = function (i) { return riddles[i % riddles.length]; };
+  function ridUi() {
+    var i = 0, show = false;
+    var q = h('div', { style: 'font-size:18px;text-align:center;min-height:50px;font-weight:700' });
+    var a = h('div', { style: 'text-align:center;font-size:17px;color:#27ae60;min-height:26px;font-weight:700' });
+    var cnt = h('div', { class: 'mx-lbl', style: 'text-align:center' });
+    function paint() { q.textContent = riddles[i][0]; a.textContent = show ? riddles[i][1] : ''; cnt.textContent = (i + 1) + '/' + riddles.length; }
+    paint();
+    MX.modal(T('لغز وجاوب 🧩', 'Riddles 🧩'), h('div', { class: 'mx-col' }, q, a, cnt,
+      h('div', { class: 'mx-row', style: 'gap:6px' },
+        h('button', { type: 'button', class: 'mx-b sm', style: 'flex:1', onclick: function () { show = !show; paint(); } }, T('الإجابة 👀', 'Answer 👀')),
+        h('button', { type: 'button', class: 'mx-b sm', style: 'flex:1', onclick: function () { i = (i + 1) % riddles.length; show = false; paint(); } }, T('لغز تاني ⏭', 'Next ⏭')),
+        h('button', { type: 'button', class: 'mx-b sm', style: 'flex:1', onclick: function () { MX.insert('🧩 ' + riddles[i][0] + '\nاللي يعرف يجاوب!'); MX.toast(T('اتنسخ للرسالة', 'Copied to message')); } }, T('ابعته', 'Send')))));
+  }
+  MX.addTool({ id: 'riddles', group: 'tools', icon: '🧩', ar: 'ألغاز وجاوب', en: 'Riddles with answers', run: ridUi });
+  MX.feature('riddles', '١٢ لغز عربي بإجابات مخفية وزرار يبعت اللغز في الشات', '12 Arabic riddles with hidden answers and a send button');
+
+  /* ---------- speed reading ---------- */
+  var spr = B.spr = {
+    s: null,
+    start: function (text, wpm) {
+      var words = String(text || '').split(/\s+/).filter(Boolean);
+      spr.s = { words: words, i: 0, ms: Math.max(60, Math.round(60000 / (wpm || 250))), on: false };
+      return spr.s.words.length;
+    },
+    step: function () { var s = spr.s; if (!s || s.i >= s.words.length) return null; return s.words[s.i++]; }
+  };
+  function sprUi() {
+    var ta = h('textarea', { class: 'mx-in', rows: '4', placeholder: T('الصق النص اللي عايز تقراه هنا…', 'Paste the text to read here…'), style: 'width:100%' });
+    var wpm = h('input', { class: 'mx-in', type: 'number', value: '250', style: 'width:80px' });
+    var word = h('div', { style: 'font-size:30px;font-weight:800;text-align:center;min-height:44px' }, '👀');
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center' });
+    var iv = 0;
+    function stop() { if (iv) clearInterval(iv); iv = 0; }
+    function play() {
+      var n = spr.start(ta.value, +wpm.value || 250);
+      if (!n) return st.textContent = T('الصق نص الأول', 'Paste text first');
+      stop();
+      st.textContent = n + T(' كلمة · ', ' words · ') + wpm.value + ' wpm';
+      iv = setInterval(function () {
+        var w = spr.step();
+        if (w == null) { stop(); word.textContent = '✅'; return; }
+        word.textContent = w;
+      }, spr.s.ms);
+    }
+    MX.modal(T('قارئ سريع ⚡', 'Speed reader ⚡'), h('div', { class: 'mx-col' }, word, st, ta,
+      h('div', { class: 'mx-row', style: 'justify-content:center;gap:6px' }, wpm,
+        h('button', { type: 'button', class: 'mx-b', onclick: play }, T('ابدأ ▶', 'Start ▶')),
+        h('button', { type: 'button', class: 'mx-b', onclick: function () { stop(); word.textContent = '⏸'; } }, T('قف ⏸', 'Stop ⏸')))));
+  }
+  MX.addTool({ id: 'speedread', group: 'prod', icon: '⚡', ar: 'قارئ سريع كلمة كلمة', en: 'Word-by-word speed reader', run: sprUi });
+  MX.feature('speedread', 'قارئ سرعة بيعرض كلمة واحدة في الثانية بسرعة تتحكم فيها (WPM)', 'Speed reader showing one word at a time at your WPM');
+
+  /* ---------- number memory ---------- */
+  var nm = B.nummem = {
+    s: null,
+    start: function (len) {
+      var n = '';
+      for (var i = 0; i < len; i++) n += Math.floor(Math.random() * 10);
+      nm.s = { n: n, len: len };
+      return n;
+    },
+    check: function (guess) {
+      var s = nm.s; if (!s) return null;
+      var ok = String(guess) === s.n;
+      var next = ok ? s.len + 1 : 1;
+      return { ok: ok, next: next, was: s.n };
+    }
+  };
+  function nmUi() {
+    var len = 3, best = MX.get('games.nummem.best', 0), playing = false;
+    var num = h('div', { style: 'font-size:34px;font-weight:800;text-align:center;letter-spacing:4px;min-height:44px' }, '🧠');
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center' }, best ? T('أطول رقم: ', 'Longest: ') + best : '');
+    var inp = h('input', { class: 'mx-in', inputmode: 'numeric', placeholder: T('اكتب الرقم', 'Type the number'), style: 'text-align:center' });
+    var go = h('button', { type: 'button', class: 'mx-b' }, T('ابدأ', 'Start'));
+    go.addEventListener('click', function () {
+      if (!playing) {
+        var n = nm.start(len);
+        num.textContent = n; inp.value = ''; inp.disabled = true;
+        playing = true; go.textContent = T('تأكيد', 'Check');
+        setTimeout(function () { num.textContent = '؟؟؟'; inp.disabled = false; inp.focus(); }, 1200 + len * 250);
+      } else {
+        var r = nm.check(inp.value.trim());
+        playing = false; go.textContent = T('ابدأ', 'Start');
+        if (r.ok) {
+          len = r.next;
+          if (len - 1 > best) { best = len - 1; MX.set('games.nummem.best', best); }
+          num.textContent = '✅';
+          st.textContent = T('صح! الطول الجاي: ', 'Right! Next length: ') + len + ' · ' + T('أحسن: ', 'Best: ') + best;
+        } else {
+          num.textContent = '❌';
+          st.textContent = T('الرقم كان ', 'It was ') + r.was + T(' · ارجع لأول مستوى', ' · back to level 1');
+          len = 1;
+        }
+      }
+    });
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && playing) go.click(); });
+    MX.modal(T('ذاكرة الأرقام 🔢', 'Number memory 🔢'), h('div', { class: 'mx-col' }, num, st,
+      h('div', { class: 'mx-row' }, inp, go)));
+  }
+  MX.addTool({ id: 'nummem', group: 'tools', icon: '🧠', ar: 'ذاكرة الأرقام', en: 'Number memory', run: nmUi });
+  MX.feature('nummem', 'لعبة ذاكرة الأرقام: الرقم يبان ثواني وتكتبه، وكل مرة يطوّل', 'Number memory: the number shows briefly, retype it, it grows each round');
+
+  /* ---------- simon says ---------- */
+  var sim = B.simon = {
+    s: null,
+    start: function () { sim.s = { seq: [Math.floor(Math.random() * 4)], i: 0 }; return sim.s; },
+    add: function () { sim.s.seq.push(Math.floor(Math.random() * 4)); sim.s.i = 0; },
+    press: function (c) {
+      var s = sim.s; if (!s) return null;
+      if (c !== s.seq[s.i]) return { ok: false, done: true };
+      s.i++;
+      if (s.i === s.seq.length) return { ok: true, round: true };
+      return { ok: true, round: false };
+    }
+  };
+  var simCols = ['#e74c3c', '#27ae60', '#f1c40f', '#3498db'];
+  function simUi() {
+    sim.start();
+    var best = MX.get('games.simon.best', 0);
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center' }, T('اتفرج على التسلسل وكرره', 'Watch the sequence and repeat it'));
+    var accepting = false;
+    var pads = simCols.map(function (c, i) {
+      return h('button', { type: 'button', class: 'mx-b', style: 'height:70px;flex:1;background:' + c + ';opacity:.55;padding:0', onclick: function () {
+        if (!accepting) return;
+        flash(i, 120);
+        var r = sim.press(i);
+        if (!r) return;
+        if (!r.ok) { accepting = false; st.textContent = T('غلط! وصلت لـ ', 'Wrong! Reached ') + (sim.s.seq.length - 1) + T(' · اضغط إعادة', ' · tap restart'); }
+        else if (r.round) { sim.add(); var lvl = sim.s.seq.length; if (lvl - 1 > best) { best = lvl - 1; MX.set('games.simon.best', best); } st.textContent = T('مستوى ', 'Level ') + lvl + ' · ' + T('أحسن: ', 'Best: ') + best; accepting = false; setTimeout(showSeq, 700); }
+      } });
+    });
+    function flash(i, ms) {
+      pads[i].style.opacity = '1';
+      MX.audio && MX.audio.play(300 + i * 120, 0.15);
+      setTimeout(function () { pads[i].style.opacity = '.55'; }, ms || 350);
+    }
+    function showSeq() {
+      var seq = sim.s.seq, k = 0;
+      st.textContent = T('اتفرج…', 'Watch…');
+      var iv = setInterval(function () {
+        if (k >= seq.length) { clearInterval(iv); st.textContent = T('دورك!', 'Your turn!'); accepting = true; return; }
+        flash(seq[k++]); 
+      }, 550);
+    }
+    MX.modal(T('سايمون (كرر التسلسل)', 'Simon says'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-row', style: 'gap:6px' }, pads.slice(0, 2)),
+      h('div', { class: 'mx-row', style: 'gap:6px' }, pads.slice(2)),
+      st,
+      h('button', { type: 'button', class: 'mx-b sm', onclick: function () { sim.start(); accepting = false; setTimeout(showSeq, 500); } }, T('ابدأ / إعادة', 'Start / restart'))));
+    setTimeout(showSeq, 600);
+  }
+  MX.addTool({ id: 'simon', group: 'tools', icon: '🟥', ar: 'سايمون: كرر تسلسل الألوان', en: 'Simon: repeat the colors', run: simUi });
+  MX.feature('simon', 'لعبة سايمون: كرر تسلسل الألوان والأصوات، وكل جولة أطول', 'Simon: repeat the color and tone sequence, one longer each round');
+
+  /* ---------- personality quiz ---------- */
+  var pqQ = [
+    { q: 'في الجروب إنت غالبًا…', a: [['اللي بيهزر وبيضحك الكل 😂', 0], ['اللي بينظم ويقترح خطط 📋', 1], ['اللي بيسمع أكتر ما بيتكلم 🎧', 2]] },
+    { q: 'وقت فراغك بتحب…', a: [['تلعب مع صحابك 🎮', 0], ['تعمل حاجة مفيدة أو تتعلم 📚', 1], ['تقعد لوحدك بهدوء 🌙', 2]] },
+    { q: 'لو في مشكلة بين صحابك…', a: [['تهزر لحد ما تعدي 😅', 0], ['تتدخل وتحلها 🧩', 1], ['تسيبهم يحلوها 🚶', 2]] },
+    { q: 'يومك المثالي فيه…', a: [['خروجة كبيرة 🎢', 0], ['إنجاز مهمة كنت مأجلها ✅', 1], ['نوم وأكل وفيلم 🍕', 2]] },
+    { q: 'صحابك بيوصفوك إنك…', a: [['مضحك 🤪', 0], ['جدع ومعتمد عليه 🛡', 1], ['هادي وغامض 🕶', 2]] }
+  ];
+  var pqTypes = [
+    [T('روح الجروب 🎉', 'The life of the group 🎉'), T('إنت اللي بتحيي أي تجمع، وضحكتك بتعدي.', 'You light up every gathering; your laugh is contagious.')],
+    [T('القائد 🧭', 'The leader 🧭'), T('إنت اللي الكل بيسند عليه، بتنظم وبتنجز.', 'Everyone relies on you; you organize and deliver.')],
+    [T('الحكيم الهادي 🌙', 'The calm wise one 🌙'), T('بتفكر كويس قبل ما تتكلم، وكلامك له وزن.', 'You think before you speak, and your words carry weight.')]
+  ];
+  var pq = B.pq = {
+    s: null,
+    start: function () { pq.s = { i: 0, score: [0, 0, 0], done: false }; return pq.s; },
+    answer: function (type) {
+      var s = pq.s; if (!s || s.done) return null;
+      s.score[type]++;
+      s.i++;
+      if (s.i >= pqQ.length) s.done = true;
+      return { done: s.done };
+    },
+    result: function () {
+      var s = pq.s, best = 0;
+      s.score.forEach(function (v, i) { if (v > s.score[best]) best = i; });
+      return best;
+    },
+    count: pqQ.length
+  };
+  function pqUi() {
+    pq.start();
+    var qEl = h('div', { style: 'font-size:17px;font-weight:700;text-align:center;min-height:44px' });
+    var opts = h('div', { class: 'mx-col', style: 'gap:6px' });
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center' });
+    function show() {
+      var s = pq.s;
+      if (s.done) {
+        var r = pq.result();
+        qEl.textContent = pqTypes[r][0];
+        st.textContent = pqTypes[r][1];
+        opts.innerHTML = '';
+        opts.appendChild(h('button', { type: 'button', class: 'mx-b', onclick: function () { MX.insert('🧬 اختبار الشخصية طلعني: ' + pqTypes[r][0]); MX.toast(T('اتنسخ للرسالة', 'Copied to message')); } }, T('ابعت نتيجتك', 'Send your result')));
+        return;
+      }
+      qEl.textContent = pqQ[s.i].q;
+      st.textContent = (s.i + 1) + '/' + pqQ.length;
+      opts.innerHTML = '';
+      pqQ[s.i].a.forEach(function (a) {
+        opts.appendChild(h('button', { type: 'button', class: 'mx-b', onclick: function () { pq.answer(a[1]); show(); } }, a[0]));
+      });
+    }
+    show();
+    MX.modal(T('اختبار الشخصية السريع', 'Quick personality quiz'), h('div', { class: 'mx-col' }, qEl, st, opts));
+  }
+  MX.addTool({ id: 'personality', group: 'tools', icon: '🧬', ar: 'اختبار شخصية سريع (للضحك)', en: 'Quick personality quiz (fun)', run: pqUi });
+  MX.feature('personality', 'اختبار شخصية ٥ أسئلة يطلعك روح الجروب أو القائد أو الحكيم، مع زرار يبعت النتيجة', 'Five-question personality quiz with a shareable result');
+
+  /* ---------- device & battery panel ---------- */
+  function devUi() {
+    var rows = [
+      [T('الشاشة', 'Screen'), screen.width + '×' + screen.height],
+      [T('النافذة', 'Window'), innerWidth + '×' + innerHeight],
+      [T('اللغة', 'Language'), navigator.language],
+      [T('النوى', 'CPU cores'), String(navigator.hardwareConcurrency || '؟')],
+      [T('الذاكرة التقريبية', 'Memory (approx)'), navigator.deviceMemory ? navigator.deviceMemory + ' GB' : '؟'],
+      [T('الاتصال', 'Connection'), (navigator.onLine ? T('متصل', 'Online') : T('غير متصل', 'Offline')) + (navigator.connection && navigator.connection.effectiveType ? ' · ' + navigator.connection.effectiveType : '')],
+      [T('المتصفح', 'Browser'), navigator.userAgent.slice(0, 60) + '…']
+    ];
+    var body = h('div', { class: 'mx-col' });
+    var bat = h('div', { class: 'mx-row', style: 'justify-content:space-between' }, h('span', null, T('البطارية', 'Battery')), h('b', null, '…'));
+    rows.forEach(function (r) { body.appendChild(h('div', { class: 'mx-row', style: 'justify-content:space-between' }, h('span', null, r[0]), h('b', null, r[1]))); });
+    body.appendChild(bat);
+    if (navigator.getBattery) navigator.getBattery().then(function (b) { bat.querySelector('b').textContent = Math.round(b.level * 100) + '% ' + (b.charging ? '⚡' : ''); }).catch(function () { bat.querySelector('b').textContent = '؟'; });
+    else bat.querySelector('b').textContent = T('مش متاحة', 'N/A');
+    MX.modal(T('معلومات الجهاز', 'Device info'), body);
+  }
+  MX.addTool({ id: 'device', group: 'more', icon: '📲', ar: 'معلومات الجهاز والبطارية', en: 'Device & battery info', run: devUi });
+  MX.feature('device', 'لوحة معلومات الجهاز: الشاشة والنوى والذاكرة والشبكة والبطارية', 'Device panel: screen, cores, memory, network and battery');
+});
