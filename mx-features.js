@@ -5150,3 +5150,210 @@ window.__mx && window.__mx.module('games4', function (MX) {
   MX.addTool({ id: 'mathsprint', group: 'games', icon: '🧮', ar: 'سباق الحساب ٦٠ ثانية', en: '60-second math sprint', run: mathUi });
   MX.feature('mathsprint', 'سباق حساب ضد الساعة بأسئلة بتصعب كل ما تتقدم', 'Timed math sprint with questions that get harder as you score');
 });
+/* typing speed test, stroop test, team generator, pomodoro, decision picker */
+window.__mx && window.__mx.module('fun3', function (MX) {
+  var h = MX.h, T = MX.T;
+  var F = MX.fun3 = {};
+
+  /* ---------- typing speed ---------- */
+  var SAMPLES = {
+    ar: ['السرعة في الكتابة مهارة بتتعلمها بالتدريب كل يوم', 'الشمس بتشرق من الشرق وبتغرب في الغرب كل يوم', 'القراءة غذاء العقل والكتاب صديق لا يخون'],
+    en: ['the quick brown fox jumps over the lazy dog', 'practice makes perfect so keep typing every day', 'a journey of a thousand miles begins with one step']
+  };
+  F.type = {
+    s: null,
+    start: function (lang) {
+      var arr = SAMPLES[lang === 'en' ? 'en' : 'ar'];
+      F.type.s = { target: arr[Math.floor(Math.random() * arr.length)], t0: 0 };
+      return F.type.s.target;
+    },
+    begin: function () { if (F.type.s && !F.type.s.t0) F.type.s.t0 = Date.now(); },
+    score: function (typed, target, ms) {
+      var words = target.trim().split(/\s+/).length;
+      var mins = Math.max(ms / 60000, 1 / 600);
+      var wpm = Math.round(words * (typed.trim() === target.trim() ? 1 : typed.trim().length / Math.max(target.trim().length, 1)) / mins);
+      var acc = 0, len = Math.max(typed.length, target.length, 1);
+      for (var i = 0; i < len; i++) if (typed[i] === target[i]) acc++;
+      return { wpm: wpm, acc: Math.round(acc / len * 100) };
+    },
+    finish: function (typed) {
+      var s = F.type.s; if (!s) return null;
+      var ms = Date.now() - (s.t0 || Date.now());
+      return F.type.score(typed, s.target, ms);
+    }
+  };
+  function typeUi() {
+    var lang = 'ar';
+    var target = h('div', { class: 'mx-lbl', style: 'text-align:center;font-size:17px;padding:8px;background:#222;border-radius:8px' });
+    var inp = h('textarea', { class: 'mx-in', rows: '3', style: 'width:100%' });
+    var out = h('div', { class: 'mx-lbl', style: 'text-align:center;min-height:24px' });
+    function fresh() { target.textContent = F.type.start(lang); inp.value = ''; out.textContent = ''; }
+    inp.addEventListener('input', function () { F.type.begin(); });
+    MX.modal(T('اختبار سرعة الكتابة ⌨', 'Typing speed test ⌨'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-row', style: 'justify-content:center;gap:6px' },
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () { lang = 'ar'; fresh(); } }, 'عربي'),
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () { lang = 'en'; fresh(); } }, 'English')),
+      target, inp, out,
+      h('button', { type: 'button', class: 'mx-b', onclick: function () {
+        var r = F.type.finish(inp.value);
+        if (r) out.textContent = '⚡ ' + r.wpm + ' WPM · ' + T('دقة ', 'accuracy ') + r.acc + '%';
+      } }, T('خلصت ✓', 'Done ✓'))));
+    fresh();
+  }
+  MX.addTool({ id: 'typetest', group: 'games', icon: '⌨', ar: 'اختبار سرعة الكتابة', en: 'Typing speed test', run: typeUi });
+  MX.feature('typetest', 'بيقيس سرعة كتابتك بالكلمات في الدقيقة والدقة بالعربي والإنجليزي', 'Measures your typing speed (WPM) and accuracy in Arabic and English');
+
+  /* ---------- stroop ---------- */
+  var COLORS = [['أحمر', 'red', '#e5484d'], ['أزرق', 'blue', '#3b82f6'], ['أخضر', 'green', '#30a46c'], ['أصفر', 'yellow', '#e5a50a']];
+  F.stroop = {
+    s: null,
+    start: function () { F.stroop.s = { ok: 0, n: 0, cur: null }; return F.stroop.next(); },
+    next: function () {
+      var wi = Math.floor(Math.random() * 4), ii = Math.floor(Math.random() * 4);
+      var cur = { word: COLORS[wi][0], ink: COLORS[ii][2], inkName: COLORS[ii][0] };
+      F.stroop.s.cur = cur;
+      return cur;
+    },
+    answer: function (colorIdx) {
+      var s = F.stroop.s; if (!s || !s.cur) return null;
+      var ok = COLORS[colorIdx][2] === s.cur.ink;
+      s.n++; if (ok) s.ok++;
+      F.stroop.next();
+      return ok;
+    }
+  };
+  function stroopUi() {
+    var word = h('div', { style: 'font-size:44px;font-weight:bold;text-align:center;min-height:60px' });
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center' });
+    function render() {
+      var c = F.stroop.s.cur;
+      word.textContent = c.word;
+      word.style.color = c.ink;
+      st.textContent = T('صح: ', 'Correct: ') + F.stroop.s.ok + ' / ' + F.stroop.s.n;
+    }
+    var row = h('div', { class: 'mx-row', style: 'justify-content:center;gap:6px;flex-wrap:wrap' });
+    COLORS.forEach(function (c, i) {
+      row.appendChild(h('button', { type: 'button', class: 'mx-b sm', style: 'border-bottom:3px solid ' + c[2], onclick: function () { F.stroop.answer(i); render(); } }, c[0]));
+    });
+    MX.modal(T('اختبار ستروب 🎨', 'Stroop test 🎨'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-lbl', style: 'text-align:center' }, T('اختار لون الحبر مش معنى الكلمة!', 'Pick the ink color, not the word meaning!')),
+      word, st, row));
+    F.stroop.start(); render();
+  }
+  MX.addTool({ id: 'stroop', group: 'games', icon: '🎨', ar: 'اختبار ستروب للتركيز', en: 'Stroop focus test', run: stroopUi });
+  MX.feature('stroop', 'اختبار ستروب الشهير لقياس سرعة التركيز والانتباه', 'The famous Stroop test for focus and reaction speed');
+
+  /* ---------- team generator ---------- */
+  F.teams = {
+    split: function (names, k) {
+      names = names.filter(function (n) { return n && n.trim(); });
+      k = Math.max(2, Math.min(names.length, k | 0 || 2));
+      var pool = names.slice(), teams = [];
+      for (var i = 0; i < k; i++) teams.push([]);
+      for (i = pool.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = pool[i]; pool[i] = pool[j]; pool[j] = t; }
+      pool.forEach(function (n, i) { teams[i % k].push(n); });
+      return teams;
+    }
+  };
+  function teamsUi() {
+    var ta = h('textarea', { class: 'mx-in', rows: '5', style: 'width:100%', placeholder: T('اسم في كل سطر…', 'One name per line…') });
+    var k = h('input', { class: 'mx-in', type: 'number', value: '2', min: '2', max: '10', style: 'width:60px' });
+    var out = h('div', { class: 'mx-col', style: 'gap:6px' });
+    MX.modal(T('مولد الفرق ⚽', 'Team generator ⚽'), h('div', { class: 'mx-col' },
+      ta,
+      h('div', { class: 'mx-row', style: 'justify-content:center;gap:6px;align-items:center' },
+        h('span', { class: 'mx-lbl' }, T('عدد الفرق:', 'Teams:')), k,
+        h('button', { type: 'button', class: 'mx-b', onclick: function () {
+          out.innerHTML = '';
+          var names = ta.value.split('\n');
+          if (names.filter(function (n) { return n.trim(); }).length < 2) { MX.toast(T('اكتب اسمين على الأقل', 'Add at least two names')); return; }
+          F.teams.split(names, +k.value).forEach(function (tm, i) {
+            out.appendChild(h('div', { class: 'mx-lbl', style: 'background:#222;border-radius:8px;padding:6px;text-align:center' },
+              T('فريق ', 'Team ') + (i + 1) + ': ' + tm.join('، ')));
+          });
+        } }, T('قسم 🎲', 'Split 🎲'))),
+      out));
+  }
+  MX.addTool({ id: 'teams', group: 'fun', icon: '⚽', ar: 'تقسيم الأصحاب لفرق عشوائية', en: 'Random team generator', run: teamsUi });
+  MX.feature('teams', 'بيقسم قائمة أسماء لفرق متوازنة عشوائيا', 'Splits a list of names into balanced random teams');
+
+  /* ---------- pomodoro ---------- */
+  F.pomo = {
+    s: null,
+    start: function (workMin, breakMin) {
+      F.pomo.s = { phase: 'work', end: Date.now() + (workMin || 25) * 60000, work: workMin || 25, brk: breakMin || 5, rounds: 1 };
+      return F.pomo.s;
+    },
+    left: function (now) { return Math.max(0, F.pomo.s.end - (now || Date.now())); },
+    tick: function (now) {
+      var s = F.pomo.s; if (!s) return null;
+      if (F.pomo.left(now) > 0) return null;
+      if (s.phase === 'work') { s.phase = 'break'; s.end = (now || Date.now()) + s.brk * 60000; }
+      else { s.phase = 'work'; s.end = (now || Date.now()) + s.work * 60000; s.rounds++; }
+      return s.phase;
+    },
+    stop: function () { F.pomo.s = null; }
+  };
+  function pomoUi() {
+    var disp = h('div', { class: 'mx-lbl', style: 'font-size:38px;font-family:monospace;text-align:center' }, '25:00');
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center' });
+    var iv = null;
+    function fmt(ms) { var m = Math.floor(ms / 60000), s = Math.floor(ms / 1000) % 60; return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s; }
+    function tick() {
+      if (!F.pomo.s) { clearInterval(iv); return; }
+      disp.textContent = fmt(F.pomo.left());
+      var sw = F.pomo.tick();
+      if (sw === 'break') { st.textContent = T('وقت الراحة ☕ جولة ', 'Break time ☕ round ') + F.pomo.s.rounds; MX.toast(T('خلصت الجلسة! خد راحة ☕', 'Session done! Take a break ☕')); }
+      else if (sw === 'work') { st.textContent = T('جولة ', 'Round ') + F.pomo.s.rounds + T(' · ركز! 🍅', ' · focus! 🍅'); MX.toast(T('الراحة خلصت، ارجع للشغل 🍅', 'Break over, back to focus 🍅')); }
+    }
+    MX.modal(T('بومودورو 🍅', 'Pomodoro 🍅'), h('div', { class: 'mx-col' },
+      st, disp,
+      h('div', { class: 'mx-row', style: 'justify-content:center;gap:6px' },
+        h('button', { type: 'button', class: 'mx-b', onclick: function () {
+          F.pomo.start(25, 5);
+          st.textContent = T('جولة 1 · ركز! 🍅', 'Round 1 · focus! 🍅');
+          clearInterval(iv); iv = setInterval(tick, 500); tick();
+        } }, T('ابدأ ٢٥/٥', 'Start 25/5')),
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () {
+          F.pomo.start(50, 10);
+          st.textContent = T('جولة 1 · ركز! 🍅', 'Round 1 · focus! 🍅');
+          clearInterval(iv); iv = setInterval(tick, 500); tick();
+        } }, T('٥٠/١٠', '50/10')),
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () { F.pomo.stop(); clearInterval(iv); disp.textContent = '25:00'; st.textContent = ''; } }, T('إيقاف', 'Stop')))));
+  }
+  MX.addTool({ id: 'pomo', group: 'tools', icon: '🍅', ar: 'مؤقت بومودورو للمذاكرة', en: 'Pomodoro focus timer', run: pomoUi });
+  MX.feature('pomo', 'مؤقت بومودورو بجلسات تركيز وراحات متتالية مع تنبيهات', 'Pomodoro timer with alternating focus sessions and breaks');
+
+  /* ---------- decision picker ---------- */
+  F.decide = {
+    pick: function (opts) {
+      opts = opts.filter(function (o) { return o && o.trim(); });
+      if (!opts.length) return null;
+      var b = new Uint32Array(1); crypto.getRandomValues(b);
+      return opts[b[0] % opts.length];
+    },
+    shuffle: function (arr) {
+      var a = arr.slice();
+      for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; }
+      return a;
+    }
+  };
+  function decideUi() {
+    var ta = h('textarea', { class: 'mx-in', rows: '4', style: 'width:100%', placeholder: T('اختيار في كل سطر…\nبيتزا\nكشري\nسوشي', 'One option per line…') });
+    var out = h('div', { class: 'mx-lbl', style: 'font-size:24px;text-align:center;min-height:32px' });
+    MX.modal(T('عجلة القرار 🎡', 'Decision wheel 🎡'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-lbl', style: 'text-align:center' }, T('محتار؟ اكتب الاختيارات وسيبها علينا', 'Torn? List the options and leave it to us')),
+      ta, out,
+      h('div', { class: 'mx-row', style: 'justify-content:center;gap:6px' },
+        h('button', { type: 'button', class: 'mx-b', onclick: function () {
+          var p = F.decide.pick(ta.value.split('\n'));
+          out.textContent = p == null ? T('اكتب اختيارات الأول', 'Add options first') : '🎯 ' + p;
+        } }, T('اختار 🎲', 'Pick 🎲')),
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () {
+          var opts = ta.value.split('\n').filter(function (o) { return o.trim(); });
+          out.textContent = opts.length ? F.decide.shuffle(opts).join(' ← ') : T('اكتب اختيارات الأول', 'Add options first');
+        } }, T('رتب عشوائي', 'Shuffle order')))));
+  }
+  MX.addTool({ id: 'decide', group: 'fun', icon: '🎡', ar: 'عجلة القرار للحيرانين', en: 'Decision wheel picker', run: decideUi });
+  MX.feature('decide', 'بيختار عشوائيا بين اختياراتك لما تكون محتار', 'Picks randomly between your options when you cannot decide');
+});
