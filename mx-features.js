@@ -3514,3 +3514,173 @@ window.__mx && window.__mx.module('party', function (MX) {
   MX.addTool({ id: 'hangman', group: 'tools', icon: '🔤', ar: 'لعبة الجلاد (كلمات عربي)', en: 'Hangman (Arabic words)', run: hmUi });
   MX.feature('hangman', 'لعبة الجلاد بكلمات عربية وكيبورد حروف على الشاشة، ٦ غلطات', 'Hangman with Arabic words and an on-screen letter keyboard, six misses');
 });
+/* piano, focus noise, screen time, read-later, dictation */
+window.__mx && window.__mx.module('audio', function (MX) {
+  var h = MX.h, T = MX.T;
+
+  /* ---------- shared audio ctx ---------- */
+  var AC = window.AudioContext || window.webkitAudioContext;
+  var actx = null;
+  function ctx() { if (!AC) return null; if (!actx) actx = new AC(); return actx; }
+  MX.audio = {
+    ok: !!AC,
+    play: function (freq, dur, type) {
+      var c = ctx(); if (!c) return false;
+      try {
+        var o = c.createOscillator(), g = c.createGain();
+        o.type = type || 'sine'; o.frequency.value = freq;
+        g.gain.setValueAtTime(0.25, c.currentTime);
+        g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + (dur || 0.5));
+        o.connect(g); g.connect(c.destination);
+        o.start(); o.stop(c.currentTime + (dur || 0.5));
+        return true;
+      } catch (e) { return false; }
+    }
+  };
+
+  /* ---------- mini piano ---------- */
+  var notes = [['دو', 261.6], ['ري', 293.7], ['مي', 329.6], ['فا', 349.2], ['صول', 392.0], ['لا', 440.0], ['سي', 493.9], ['دو+', 523.3]];
+  function pianoUi() {
+    if (!MX.audio.ok) return MX.toast(T('الصوت مش مدعوم في المتصفح ده', 'Audio not supported in this browser'));
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center' }, ' ');
+    MX.modal(T('بيانو صغير 🎹', 'Mini piano 🎹'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-row', style: 'gap:4px;justify-content:center;flex-wrap:wrap' }, notes.map(function (n) {
+        return h('button', {
+          type: 'button', class: 'mx-b', style: 'height:90px;width:40px;padding:0;font-size:12px', onclick: function () {
+            MX.audio.play(n[1], 0.7); st.textContent = n[0] + ' · ' + n[1] + 'Hz';
+          }
+        }, n[0]);
+      })), st));
+  }
+  MX.addTool({ id: 'piano', group: 'tools', icon: '🎹', ar: 'بيانو صغير (٨ نغمات)', en: 'Mini piano (8 notes)', run: pianoUi });
+  MX.feature('piano', 'بيانو ٨ نغمات بالأسماء العربية (دو ري مي...) يشتغل باللمس', 'Eight-note piano with Arabic note names, touch friendly');
+
+  /* ---------- focus noise ---------- */
+  var noise = { src: null, on: false, kind: '' };
+  MX.noise = noise;
+  noise.start = function (kind) {
+    var c = ctx(); if (!c) return false;
+    noise.stop();
+    try {
+      var len = c.sampleRate * 2, buf = c.createBuffer(1, len, c.sampleRate), d = buf.getChannelData(0);
+      var last = 0;
+      for (var i = 0; i < len; i++) {
+        var w = Math.random() * 2 - 1;
+        if (kind === 'pink') { last = 0.98 * last + 0.02 * w; d[i] = last * 3; }
+        else if (kind === 'brown') { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.5; }
+        else d[i] = w * 0.5;
+      }
+      var src = c.createBufferSource(); src.buffer = buf; src.loop = true;
+      var g = c.createGain(); g.gain.value = 0.15;
+      src.connect(g); g.connect(c.destination);
+      src.start();
+      noise.src = src; noise.on = true; noise.kind = kind;
+      return true;
+    } catch (e) { return false; }
+  };
+  noise.stop = function () { if (noise.src) { try { noise.src.stop(); } catch (e) {} noise.src = null; } noise.on = false; };
+  function noiseUi() {
+    if (!MX.audio.ok) return MX.toast(T('الصوت مش مدعوم في المتصفح ده', 'Audio not supported in this browser'));
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center' }, T('اختار نوع الضوضاء للتركيز', 'Pick a noise type to focus'));
+    function mk(kind, label) {
+      return h('button', { type: 'button', class: 'mx-b', style: 'flex:1', onclick: function () { if (noise.start(kind)) st.textContent = label + ' ▶'; else st.textContent = T('تعذر التشغيل', 'Could not play'); } }, label);
+    }
+    MX.modal(T('صوت تركيز 🌧', 'Focus noise 🌧'), h('div', { class: 'mx-col' }, st,
+      h('div', { class: 'mx-row', style: 'gap:6px' }, mk('white', T('أبيض 📻', 'White 📻')), mk('pink', T('وردي 🌧', 'Pink 🌧')), mk('brown', T('بني 🌊', 'Brown 🌊'))),
+      h('button', { type: 'button', class: 'mx-b', onclick: function () { noise.stop(); st.textContent = T('اتوقف', 'Stopped'); } }, T('إيقاف ⏹', 'Stop ⏹'))));
+  }
+  MX.addTool({ id: 'noise', group: 'tools', icon: '🌧', ar: 'صوت تركيز (ضوضاء بيضا/وردية/بنية)', en: 'Focus noise (white/pink/brown)', run: noiseUi });
+  MX.feature('noise', 'ضوضاء تركيز متولدة في المتصفح (بيضا وردية بنية) من غير نت ولا ملفات', 'Browser-generated focus noise (white, pink, brown), no network or files');
+
+  /* ---------- screen time ---------- */
+  var sc = MX.screentime = {
+    add: function (ms) {
+      var d = new Date().toISOString().slice(0, 10);
+      var l = MX.get('screen.log', {});
+      l[d] = (l[d] || 0) + ms;
+      MX.set('screen.log', l);
+      return l[d];
+    },
+    today: function () { return (MX.get('screen.log', {})[new Date().toISOString().slice(0, 10)]) || 0; },
+    log: function () { return MX.get('screen.log', {}); },
+    fmt: function (ms) { var m = Math.round(ms / 60000); if (m < 60) return m + T(' دقيقة', ' min'); return Math.floor(m / 60) + T(' ساعة و', 'h ') + (m % 60) + T(' دقيقة', 'm'); }
+  };
+  var lastBeat = Date.now();
+  setInterval(function () {
+    var now = Date.now();
+    if (!document.hidden && now - lastBeat < 65000) sc.add(now - lastBeat);
+    lastBeat = now;
+  }, 30000);
+  document.addEventListener('visibilitychange', function () { lastBeat = Date.now(); });
+  function scUi() {
+    var l = sc.log(), days = Object.keys(l).sort().slice(-7);
+    MX.modal(T('وقت الشاشة في التطبيق', 'App screen time'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-lbl', style: 'text-align:center;font-size:18px' }, T('النهارده: ', 'Today: ') + sc.fmt(sc.today())),
+      h('div', { class: 'mx-lbl' }, T('بيتسجل محليًا على جهازك كل ٣٠ ثانية والصفحة مفتوحة.', 'Recorded locally every 30s while the page is open.')),
+      days.map(function (d) {
+        return h('div', { class: 'mx-row', style: 'justify-content:space-between' }, h('span', null, d), h('b', null, sc.fmt(l[d])));
+      })));
+  }
+  MX.addTool({ id: 'screentime', group: 'privacy', icon: '📱', ar: 'وقت الشاشة في التطبيق', en: 'App screen time', run: scUi });
+  MX.feature('screentime', 'عدّاد وقت الشاشة داخل التطبيق، بيسجل كل يوم محليًا', 'In-app screen-time counter, logged locally per day');
+
+  /* ---------- read later ---------- */
+  var rl = MX.readlater = {
+    list: function () { return MX.get('rl.list', []); },
+    save: function (l) { MX.set('rl.list', l); },
+    add: function (url, title) { var l = rl.list(); l.push({ u: String(url || ''), t: String(title || url || ''), done: 0 }); rl.save(l); return l.length; },
+    toggle: function (i) { var l = rl.list(); if (l[i]) l[i].done = l[i].done ? 0 : 1; rl.save(l); },
+    del: function (i) { var l = rl.list(); l.splice(i, 1); rl.save(l); }
+  };
+  function rlUi() {
+    var body = h('div', { class: 'mx-col' });
+    function render() {
+      body.innerHTML = '';
+      var u = h('input', { class: 'mx-in', placeholder: 'https://…', style: 'flex:2' });
+      var t = h('input', { class: 'mx-in', placeholder: T('العنوان', 'Title'), style: 'flex:2' });
+      body.appendChild(h('div', { class: 'mx-row' }, u, t,
+        h('button', { type: 'button', class: 'mx-b', onclick: function () { if (u.value.trim()) { rl.add(u.value.trim(), t.value.trim()); render(); } } }, T('احفظ', 'Save'))));
+      var l = rl.list();
+      if (!l.length) body.appendChild(h('div', { class: 'mx-lbl' }, T('مفيش لينكات محفوظة', 'No saved links')));
+      l.forEach(function (x, i) {
+        body.appendChild(h('div', { class: 'mx-row', style: 'justify-content:space-between' },
+          h('a', { href: x.u, target: '_blank', rel: 'noopener', style: 'flex:1;word-break:break-all;' + (x.done ? 'opacity:.5;text-decoration:line-through' : '') }, (x.done ? '✅ ' : '🔖 ') + x.t),
+          h('span', { style: 'display:flex;gap:6px' },
+            h('button', { type: 'button', class: 'mx-b sm', onclick: function () { rl.toggle(i); render(); } }, x.done ? '↩' : '✓'),
+            h('button', { type: 'button', class: 'mx-b sm', onclick: function () { MX.insert(x.u); MX.toast(T('اتنسخ للرسالة', 'Copied to message')); } }, '📤'),
+            h('button', { type: 'button', class: 'mx-b sm', onclick: function () { rl.del(i); render(); } }, '🗑'))));
+      });
+    }
+    render();
+    MX.modal(T('اقرأ بعدين 🔖', 'Read later 🔖'), body);
+  }
+  MX.addTool({ id: 'readlater', group: 'prod', icon: '🔖', ar: 'اقرأ بعدين (حفظ لينكات)', en: 'Read later (link inbox)', run: rlUi });
+  MX.feature('readlater', 'صندوق لينكات "اقرأ بعدين" مع تعليم المقروء وزرار إرسال للرسالة', 'Read-later link inbox with read checkmarks and a send button');
+
+  /* ---------- dictation ---------- */
+  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  function dictUi() {
+    if (!SR) return MX.toast(T('الإملاء الصوتي مش مدعوم في المتصفح ده (جرّب كروم على الموبايل)', 'Voice dictation is not supported in this browser (try Chrome)'));
+    var rec = new SR();
+    rec.lang = MX.T('a', 'b') === 'a' ? 'ar-EG' : 'en-US';
+    rec.interimResults = false;
+    var st = h('div', { class: 'mx-lbl', style: 'text-align:center' }, T('اضغط المايك واتكلم', 'Tap the mic and speak'));
+    var mic = h('button', { type: 'button', class: 'mx-b', style: 'height:70px;font-size:30px' }, '🎙');
+    var listening = false;
+    mic.addEventListener('click', function () {
+      if (listening) { rec.stop(); return; }
+      try { rec.start(); listening = true; mic.style.background = '#c0392b'; mic.style.color = '#fff'; st.textContent = T('بسمعك… اتكلم', 'Listening… speak'); }
+      catch (e) { st.textContent = T('تعذر تشغيل المايك', 'Mic could not start'); }
+    });
+    rec.onresult = function (e) {
+      var txt = e.results[0][0].transcript;
+      MX.insert(txt);
+      st.textContent = T('اتكتب في الرسالة ✓', 'Inserted into the message ✓');
+    };
+    rec.onend = function () { listening = false; mic.style.background = ''; mic.style.color = ''; };
+    rec.onerror = function (e) { st.textContent = T('مشكلة: ', 'Error: ') + e.error; };
+    MX.modal(T('إملاء صوتي 🎙', 'Voice dictation 🎙'), h('div', { class: 'mx-col' }, mic, st));
+  }
+  MX.addTool({ id: 'dictate', group: 'chat', icon: '🎙', ar: 'إملاء صوتي للرسالة', en: 'Voice dictation for the message', run: dictUi });
+  MX.feature('dictate', 'إملاء صوتي بالعربي يكتب كلامك في الرسالة (على المتصفحات الداعمة زي كروم)', 'Arabic voice dictation that types into your message (on supporting browsers like Chrome)');
+});
