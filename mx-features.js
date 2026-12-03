@@ -6077,3 +6077,308 @@ window.__mx && window.__mx.module('batch30', function (MX) {
   MX.addTool({ id: 'dataconv', group: 'calc', icon: '💾', ar: 'تحويل وحدات البيانات', en: 'Data unit converter', run: dataUi });
   MX.feature('dataconv', 'بيحول بين بايت وكيلو وميجا وجيجا وتيرا', 'Converts between B, KB, MB, GB and TB');
 });
+/* batch 31: slugify, number bases, color converter, epoch converter, aspect ratio, loan calc, gcd/lcm, prime checker, roman numerals, letter frequency, reverse text, palindrome, vowel counter, list shuffle, list sort */
+window.__mx && window.__mx.module('batch31', function (MX) {
+  var h = MX.h, T = MX.T;
+  function field(ph, rows) { return h('textarea', { class: 'mx-in', rows: String(rows || 3), dir: 'auto', placeholder: ph || '' }); }
+  function outDiv() { return h('div', { class: 'mx-out', style: 'direction:ltr;word-break:break-all;white-space:pre-wrap' }); }
+  function copyBtn(get) { return h('button', { type: 'button', class: 'mx-b sm', onclick: function () { var v = get(); if (v) { MX.insert(v); MX.toast(T('اتنسخ للرسالة', 'Copied to message')); } } }, T('نسخ للرسالة 📋', 'Copy to message 📋')); }
+
+  /* ---------- slugify ---------- */
+  function slugUi() {
+    var inp = field('Hello World! 2026');
+    var out = outDiv();
+    function go() {
+      out.textContent = inp.value.toLowerCase().trim()
+        .replace(/[\u064B-\u0652]/g, '')
+        .replace(/[^a-z0-9\u0600-\u06FF]+/g, '-')
+        .replace(/^-+|-+$/g, '');
+    }
+    inp.addEventListener('input', go);
+    MX.modal(T('تحويل لـ slug 🔗', 'Slugify 🔗'), h('div', { class: 'mx-col' }, inp, out, copyBtn(function () { return out.textContent; })));
+  }
+  MX.addTool({ id: 'slugify', group: 'text', icon: '🔗', ar: 'تحويل النص لرابط slug', en: 'Text to URL slug', run: slugUi });
+  MX.feature('slugify', 'بيحول أي عنوان لصيغة رابط نضيفة slug', 'Turns any title into a clean URL slug');
+
+  /* ---------- number bases ---------- */
+  function baseUi() {
+    var inp = h('input', { class: 'mx-in', dir: 'ltr', placeholder: '255' });
+    var from = h('select', { class: 'mx-in' },
+      h('option', { value: '10' }, T('عشري', 'Decimal')),
+      h('option', { value: '2' }, T('ثنائي', 'Binary')),
+      h('option', { value: '16' }, T('هكس', 'Hex')),
+      h('option', { value: '8' }, T('ثماني', 'Octal')));
+    var out = outDiv();
+    function go() {
+      var n = parseInt(inp.value.trim(), +from.value);
+      if (isNaN(n) || n < 0) { out.textContent = T('رقم مش صالح', 'Invalid number'); return; }
+      out.textContent = T('عشري: ', 'DEC: ') + n.toString(10) + '\n' +
+        T('ثنائي: ', 'BIN: ') + n.toString(2) + '\n' +
+        T('هكس: ', 'HEX: ') + n.toString(16).toUpperCase() + '\n' +
+        T('ثماني: ', 'OCT: ') + n.toString(8);
+    }
+    inp.addEventListener('input', go); from.addEventListener('input', go);
+    MX.modal(T('تحويل أنظمة الأرقام 🔢', 'Number bases 🔢'), h('div', { class: 'mx-col' }, inp, from, out, copyBtn(function () { return out.textContent; })));
+  }
+  MX.addTool({ id: 'numbase', group: 'calc', icon: '🔢', ar: 'تحويل عشري وثنائي وهكس', en: 'Decimal / binary / hex converter', run: baseUi });
+  MX.feature('numbase', 'بيحول الأرقام بين العشري والثنائي والهكس والثماني', 'Converts numbers between decimal, binary, hex and octal');
+
+  /* ---------- color converter ---------- */
+  function colUi() {
+    var inp = h('input', { class: 'mx-in', dir: 'ltr', placeholder: '#7C4DFF أو 124,77,255' });
+    var sw = h('div', { style: 'height:44px;border-radius:10px;background:#000' });
+    var out = outDiv();
+    function go() {
+      var v = inp.value.trim(), r, g, b;
+      var m = v.match(/^#?([0-9a-f]{6})$/i);
+      if (m) { r = parseInt(m[1].slice(0, 2), 16); g = parseInt(m[1].slice(2, 4), 16); b = parseInt(m[1].slice(4, 6), 16); }
+      else {
+        var p = v.split(/[,\s]+/).map(Number);
+        if (p.length === 3 && p.every(function (x) { return x >= 0 && x <= 255; })) { r = p[0]; g = p[1]; b = p[2]; }
+        else { out.textContent = T('صيغة مش مفهومة', 'Unrecognized format'); return; }
+      }
+      var hx = '#' + [r, g, b].map(function (x) { return x.toString(16).padStart(2, '0'); }).join('').toUpperCase();
+      sw.style.background = hx;
+      out.textContent = hx + '\nrgb(' + r + ', ' + g + ', ' + b + ')';
+    }
+    inp.addEventListener('input', go);
+    MX.modal(T('محول الألوان 🎨', 'Color converter 🎨'), h('div', { class: 'mx-col' }, inp, sw, out, copyBtn(function () { return out.textContent; })));
+  }
+  MX.addTool({ id: 'rgbhex', group: 'tools', icon: '🎨', ar: 'محول ألوان HEX و RGB', en: 'HEX / RGB color converter', run: colUi });
+  MX.feature('rgbhex', 'بيحول اللون بين HEX و RGB وبيعرضه', 'Converts colors between HEX and RGB with a live swatch');
+
+  /* ---------- epoch converter ---------- */
+  function epochUi() {
+    var inp = h('input', { class: 'mx-in', dir: 'ltr', placeholder: '1733300000 أو 2026-12-03 18:00' });
+    var out = outDiv();
+    function go() {
+      var v = inp.value.trim();
+      if (!v) { out.textContent = ''; return; }
+      var d;
+      if (/^\d{9,13}$/.test(v)) { var n = +v; d = new Date(v.length === 10 ? n * 1000 : n); }
+      else { d = new Date(v.replace(' ', 'T')); }
+      if (isNaN(d.getTime())) { out.textContent = T('تاريخ مش مفهوم', 'Unrecognized date'); return; }
+      out.textContent = T('تايم ستامب: ', 'Epoch: ') + Math.floor(d.getTime() / 1000) + '\n' +
+        T('التاريخ: ', 'Date: ') + d.toLocaleString(T('ar-EG', 'en-GB')) + '\n' +
+        T('UTC: ', 'UTC: ') + d.toUTCString();
+    }
+    inp.addEventListener('input', go);
+    var now = h('button', { type: 'button', class: 'mx-b sm', onclick: function () { inp.value = String(Math.floor(Date.now() / 1000)); go(); } }, T('دلوقتي ⏰', 'Now ⏰'));
+    MX.modal(T('محول التايم ستامب ⏱', 'Epoch converter ⏱'), h('div', { class: 'mx-col' }, inp, now, out, copyBtn(function () { return out.textContent; })));
+  }
+  MX.addTool({ id: 'epochx', group: 'tools', icon: '⏱', ar: 'محول التايم ستامب', en: 'Unix timestamp converter', run: epochUi });
+  MX.feature('epochx', 'بيحول التايم ستامب لتاريخ وبالعكس', 'Converts Unix timestamps to dates and back');
+
+  /* ---------- aspect ratio ---------- */
+  function aspectUi() {
+    var w = h('input', { class: 'mx-in', type: 'number', placeholder: '1920', dir: 'ltr' });
+    var hgt = h('input', { class: 'mx-in', type: 'number', placeholder: '1080', dir: 'ltr' });
+    var out = outDiv();
+    function go() {
+      var a = +w.value, b = +hgt.value;
+      if (!a || !b) { out.textContent = ''; return; }
+      var g = (function gcd(x, y) { return y ? gcd(y, x % y) : x; })(a, b);
+      var rw = a / g, rh = b / g;
+      out.textContent = rw + ':' + rh + (rw / rh === 16 / 9 ? '' : '') + '\n' + T('النسبة: ', 'Ratio: ') + (a / b).toFixed(3) +
+        (Math.abs(a / b - 16 / 9) < 0.01 ? '\n16:9 ✅' : Math.abs(a / b - 4 / 3) < 0.01 ? '\n4:3 ✅' : Math.abs(a / b - 1) < 0.01 ? '\n1:1 ✅' : '');
+    }
+    w.addEventListener('input', go); hgt.addEventListener('input', go);
+    MX.modal(T('حاسبة أبعاد الصورة 📐', 'Aspect ratio 📐'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-row', style: 'gap:6px' }, w, h('span', null, '×'), hgt), out));
+  }
+  MX.addTool({ id: 'aspectcalc', group: 'calc', icon: '📐', ar: 'حاسبة نسبة أبعاد الصورة', en: 'Aspect ratio calculator', run: aspectUi });
+  MX.feature('aspectcalc', 'بيحسب أبسط نسبة أبعاد لأي مقاس صورة أو شاشة', 'Reduces any image or screen size to its simplest aspect ratio');
+
+  /* ---------- loan calculator ---------- */
+  function loanUi() {
+    var amt = h('input', { class: 'mx-in', type: 'number', placeholder: T('المبلغ', 'Amount'), dir: 'ltr' });
+    var rate = h('input', { class: 'mx-in', type: 'number', placeholder: T('الفايدة % سنويا', 'Interest % / year'), dir: 'ltr' });
+    var yrs = h('input', { class: 'mx-in', type: 'number', placeholder: T('السنين', 'Years'), dir: 'ltr' });
+    var out = outDiv();
+    function go() {
+      var P = +amt.value, r = (+rate.value) / 1200, n = (+yrs.value) * 12;
+      if (!P || !n) { out.textContent = ''; return; }
+      var m = r ? P * r / (1 - Math.pow(1 + r, -n)) : P / n;
+      out.textContent = T('القسط الشهري: ', 'Monthly: ') + m.toFixed(2) + '\n' +
+        T('إجمالي السداد: ', 'Total paid: ') + (m * n).toFixed(2) + '\n' +
+        T('إجمالي الفوايد: ', 'Total interest: ') + (m * n - P).toFixed(2);
+    }
+    [amt, rate, yrs].forEach(function (e) { e.addEventListener('input', go); });
+    MX.modal(T('حاسبة القروض 💰', 'Loan calculator 💰'), h('div', { class: 'mx-col' }, amt, rate, yrs, out));
+  }
+  MX.addTool({ id: 'loansim', group: 'calc', icon: '💰', ar: 'حاسبة القسط الشهري', en: 'Loan payment calculator', run: loanUi });
+  MX.feature('loansim', 'بيحسب القسط الشهري وإجمالي الفوايد لأي قرض', 'Computes monthly payment and total interest for any loan');
+
+  /* ---------- gcd / lcm ---------- */
+  function gcdUi() {
+    var inp = h('input', { class: 'mx-in', dir: 'ltr', placeholder: '12, 18, 24' });
+    var out = outDiv();
+    function go() {
+      var ns = inp.value.split(/[,\s]+/).map(Number).filter(function (x) { return x > 0 && Number.isInteger(x); });
+      if (ns.length < 2) { out.textContent = ''; return; }
+      var g = function (a, b) { return b ? g(b, a % b) : a; };
+      var G = ns.reduce(g), L = ns.reduce(function (a, b) { return a * b / g(a, b); });
+      out.textContent = T('القاسم المشترك: ', 'GCD: ') + G + '\n' + T('المضاعف المشترك: ', 'LCM: ') + L;
+    }
+    inp.addEventListener('input', go);
+    MX.modal(T('قاسم ومضاعف مشترك ➗', 'GCD & LCM ➗'), h('div', { class: 'mx-col' }, inp, out));
+  }
+  MX.addTool({ id: 'gcdlcm', group: 'calc', icon: '➗', ar: 'القاسم والمضاعف المشترك', en: 'GCD and LCM', run: gcdUi });
+  MX.feature('gcdlcm', 'بيحسب القاسم المشترك الأكبر والمضاعف المشترك الأصغر لمجموعة أرقام', 'Finds the GCD and LCM of a set of numbers');
+
+  /* ---------- prime checker ---------- */
+  function primeUi() {
+    var inp = h('input', { class: 'mx-in', type: 'number', placeholder: '97', dir: 'ltr' });
+    var out = outDiv();
+    function go() {
+      var n = +inp.value;
+      if (!Number.isInteger(n) || n < 1) { out.textContent = ''; return; }
+      if (n === 1) { out.textContent = T('١ مش أولي ولا مركب', '1 is neither prime nor composite'); return; }
+      var f = [];
+      for (var i = 2; i * i <= n && f.length < 200; i++) { while (n % i === 0) { f.push(i); n /= i; } }
+      var orig = +inp.value;
+      if (n > 1) f.push(n);
+      out.textContent = f.length === 1 ? T('أولي ✅', 'Prime ✅') : T('مركب: ', 'Composite: ') + orig + ' = ' + f.join(' × ');
+    }
+    inp.addEventListener('input', go);
+    MX.modal(T('فاحص الأرقام الأولية 🔍', 'Prime checker 🔍'), h('div', { class: 'mx-col' }, inp, out));
+  }
+  MX.addTool({ id: 'primechk', group: 'calc', icon: '🔍', ar: 'فاحص الأرقام الأولية', en: 'Prime checker & factors', run: primeUi });
+  MX.feature('primechk', 'بيقولك الرقم أولي ولا لأ، ولو مركب بيطلع عوامله', 'Tells if a number is prime, or shows its factors');
+
+  /* ---------- roman numerals ---------- */
+  function romanUi() {
+    var inp = h('input', { class: 'mx-in', dir: 'ltr', placeholder: '2026 أو MMXXVI' });
+    var out = outDiv();
+    function toR(n) {
+      var T2 = [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']];
+      var r = '';
+      T2.forEach(function (p) { while (n >= p[0]) { r += p[1]; n -= p[0]; } });
+      return r;
+    }
+    function fromR(s) {
+      var V = { I: 1, V: 5, X: 10, L: 50, C: 100, D: 500, M: 1000 };
+      var n = 0;
+      for (var i = 0; i < s.length; i++) { var c = V[s[i]]; if (!c) return null; n += (c < (V[s[i + 1]] || 0)) ? -c : c; }
+      return n;
+    }
+    function go() {
+      var v = inp.value.trim();
+      if (!v) { out.textContent = ''; return; }
+      if (/^\d+$/.test(v)) {
+        var n = +v;
+        out.textContent = (n < 1 || n > 3999) ? T('من ١ لـ ٣٩٩٩ بس', 'Only 1 to 3999') : toR(n);
+      } else {
+        var r = fromR(v.toUpperCase());
+        out.textContent = r === null ? T('روماني مش صالح', 'Invalid roman numeral') : String(r);
+      }
+    }
+    inp.addEventListener('input', go);
+    MX.modal(T('الأرقام الرومانية 🏛', 'Roman numerals 🏛'), h('div', { class: 'mx-col' }, inp, out, copyBtn(function () { return out.textContent; })));
+  }
+  MX.addTool({ id: 'romannum', group: 'calc', icon: '🏛', ar: 'محول الأرقام الرومانية', en: 'Roman numeral converter', run: romanUi });
+  MX.feature('romannum', 'بيحول بين الأرقام العادية والرومانية في الاتجاهين', 'Converts between ordinary and roman numerals both ways');
+
+  /* ---------- letter frequency ---------- */
+  function freqUi() {
+    var inp = field(T('اكتب نص هنا', 'Type text here'), 4);
+    var out = outDiv();
+    function go() {
+      var s = inp.value;
+      if (!s.trim()) { out.textContent = ''; return; }
+      var m = {};
+      Array.from(s.toLowerCase()).forEach(function (c) { if (/\S/.test(c)) m[c] = (m[c] || 0) + 1; });
+      var arr = Object.keys(m).map(function (k) { return [k, m[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 12);
+      var max = arr.length ? arr[0][1] : 1;
+      out.textContent = arr.map(function (p) { return p[0] + '  ' + '█'.repeat(Math.ceil(p[1] / max * 12)) + ' ' + p[1]; }).join('\n');
+    }
+    inp.addEventListener('input', go);
+    MX.modal(T('تكرار الحروف 📊', 'Letter frequency 📊'), h('div', { class: 'mx-col' }, inp, out));
+  }
+  MX.addTool({ id: 'lettercount', group: 'text', icon: '📊', ar: 'إحصائيات تكرار الحروف', en: 'Letter frequency stats', run: freqUi });
+  MX.feature('lettercount', 'بيرسم أكتر الحروف تكرارا في أي نص برسم بياني', 'Charts the most frequent letters of any text');
+
+  /* ---------- reverse text ---------- */
+  function revUi() {
+    var inp = field(T('اكتب نص', 'Type text'), 3);
+    var out = outDiv();
+    function mk(label, fn) { return h('button', { type: 'button', class: 'mx-b sm', onclick: function () { out.textContent = fn(inp.value); } }, label); }
+    MX.modal(T('عكس النص 🔄', 'Reverse text 🔄'), h('div', { class: 'mx-col' }, inp,
+      h('div', { class: 'mx-row', style: 'gap:6px;justify-content:center' },
+        mk(T('عكس حروف', 'Reverse letters'), function (s) { return Array.from(s).reverse().join(''); }),
+        mk(T('عكس كلمات', 'Reverse words'), function (s) { return s.split(/\s+/).reverse().join(' '); }),
+        mk(T('عكس سطور', 'Reverse lines'), function (s) { return s.split('\n').reverse().join('\n'); })),
+      out, copyBtn(function () { return out.textContent; })));
+  }
+  MX.addTool({ id: 'textrev', group: 'text', icon: '🔄', ar: 'عكس النص', en: 'Reverse text', run: revUi });
+  MX.feature('textrev', 'بيعكس النص حروف أو كلمات أو سطور', 'Reverses text by letters, words or lines');
+
+  /* ---------- palindrome ---------- */
+  function palUi() {
+    var inp = field(T('اكتب كلمة أو جملة', 'Type a word or sentence'), 2);
+    var out = outDiv();
+    function go() {
+      var s = Array.from(inp.value.toLowerCase()).filter(function (c) { return /[\p{L}\p{N}]/u.test(c); });
+      if (!s.length) { out.textContent = ''; return; }
+      var ok = s.join('') === s.slice().reverse().join('');
+      out.textContent = ok ? T('باليندروم ✅ بيتقال من الاتجاهين!', 'Palindrome ✅ reads the same both ways!') : T('مش باليندروم ❌', 'Not a palindrome ❌');
+    }
+    inp.addEventListener('input', go);
+    MX.modal(T('فاحص الباليندروم 🔁', 'Palindrome check 🔁'), h('div', { class: 'mx-col' }, inp, out));
+  }
+  MX.addTool({ id: 'palinchk', group: 'text', icon: '🔁', ar: 'فاحص الباليندروم', en: 'Palindrome checker', run: palUi });
+  MX.feature('palinchk', 'بيقولك لو الكلمة أو الجملة بتتقرا من الاتجاهين', 'Checks if a word or sentence reads the same backwards');
+
+  /* ---------- vowel counter ---------- */
+  function vowelUi() {
+    var inp = field(T('اكتب نص', 'Type text'), 3);
+    var out = outDiv();
+    function go() {
+      var s = inp.value;
+      if (!s.trim()) { out.textContent = ''; return; }
+      var v = (s.match(/[aeiouAEIOU]/g) || []).length;
+      var ar = (s.match(/[اأإآوىي]/g) || []).length;
+      var letters = (s.match(/[\p{L}]/gu) || []).length;
+      var words = s.trim().split(/\s+/).length;
+      out.textContent = T('كلمات: ', 'Words: ') + words + '\n' +
+        T('حروف: ', 'Letters: ') + letters + '\n' +
+        T('حروف علة إنجليزية: ', 'English vowels: ') + v + '\n' +
+        T('حروف مد عربية: ', 'Arabic long vowels: ') + ar;
+    }
+    inp.addEventListener('input', go);
+    MX.modal(T('عداد الحروف والكلمات 🧮', 'Letter & vowel counter 🧮'), h('div', { class: 'mx-col' }, inp, out));
+  }
+  MX.addTool({ id: 'vowelcnt', group: 'text', icon: '🧮', ar: 'عداد حروف العلة والكلمات', en: 'Vowel & word counter', run: vowelUi });
+  MX.feature('vowelcnt', 'بيعد الكلمات والحروف وحروف العلة عربي وإنجليزي', 'Counts words, letters and vowels in Arabic and English');
+
+  /* ---------- list shuffle ---------- */
+  function shuffleUi() {
+    var inp = field(T('كل عنصر في سطر', 'One item per line'), 5);
+    var out = outDiv();
+    var btn = h('button', { type: 'button', class: 'mx-b', onclick: function () {
+      var lines = inp.value.split('\n').filter(function (s) { return s.trim(); });
+      for (var i = lines.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = lines[i]; lines[i] = lines[j]; lines[j] = t; }
+      out.textContent = lines.join('\n');
+    } }, T('خلط 🎲', 'Shuffle 🎲'));
+    MX.modal(T('خلط قائمة 🎲', 'Shuffle a list 🎲'), h('div', { class: 'mx-col' }, inp, btn, out, copyBtn(function () { return out.textContent; })));
+  }
+  MX.addTool({ id: 'listshuffle', group: 'text', icon: '🎲', ar: 'خلط عناصر قائمة', en: 'Shuffle list items', run: shuffleUi });
+  MX.feature('listshuffle', 'بيخلط سطور أي قائمة عشوائيا', 'Shuffles the lines of any list randomly');
+
+  /* ---------- list sort ---------- */
+  function sortUi() {
+    var inp = field(T('كل عنصر في سطر', 'One item per line'), 5);
+    var out = outDiv();
+    function mk(label, fn) { return h('button', { type: 'button', class: 'mx-b sm', onclick: function () { var lines = inp.value.split('\n').filter(function (s) { return s.trim(); }); out.textContent = fn(lines).join('\n'); } }, label); }
+    MX.modal(T('ترتيب قائمة 🔃', 'Sort a list 🔃'), h('div', { class: 'mx-col' }, inp,
+      h('div', { class: 'mx-row', style: 'gap:6px;justify-content:center;flex-wrap:wrap' },
+        mk(T('أ-ي', 'A-Z'), function (l) { return l.sort(function (a, b) { return a.localeCompare(b, T('ar', 'en')); }); }),
+        mk(T('ي-أ', 'Z-A'), function (l) { return l.sort(function (a, b) { return b.localeCompare(a, T('ar', 'en')); }); }),
+        mk(T('الأقصر', 'Shortest'), function (l) { return l.sort(function (a, b) { return a.length - b.length; }); }),
+        mk(T('الأطول', 'Longest'), function (l) { return l.sort(function (a, b) { return b.length - a.length; }); }),
+        mk(T('شيل المكرر', 'Dedupe'), function (l) { return l.filter(function (x, i) { return l.indexOf(x) === i; }); })),
+      out, copyBtn(function () { return out.textContent; })));
+  }
+  MX.addTool({ id: 'listsort', group: 'text', icon: '🔃', ar: 'ترتيب وتنضيف القوائم', en: 'Sort & dedupe lists', run: sortUi });
+  MX.feature('listsort', 'بيرتب القوائم أبجدي أو بالطول وبيشيل المكرر', 'Sorts lists alphabetically or by length and removes duplicates');
+});
