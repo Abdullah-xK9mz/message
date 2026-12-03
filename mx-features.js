@@ -5357,3 +5357,168 @@ window.__mx && window.__mx.module('fun3', function (MX) {
   MX.addTool({ id: 'decide', group: 'fun', icon: '🎡', ar: 'عجلة القرار للحيرانين', en: 'Decision wheel picker', run: decideUi });
   MX.feature('decide', 'بيختار عشوائيا بين اختياراتك لما تكون محتار', 'Picks randomly between your options when you cannot decide');
 });
+/* zakat calculator, loan calculator, fuel calculator, percentage calculator, reading time, random quote */
+window.__mx && window.__mx.module('tools4', function (MX) {
+  var h = MX.h, T = MX.T;
+  var U = MX.tools4 = {};
+
+  /* ---------- zakat ---------- */
+  U.zakat = function (cash, goldG, silverG, debts) {
+    cash = +cash || 0; goldG = +goldG || 0; silverG = +silverG || 0; debts = +debts || 0;
+    var goldVal = goldG * 0, silverVal = silverG * 0; // values need live prices; weight tracked separately
+    var total = cash + goldVal + silverVal - debts;
+    var nisabG = 85; // grams of gold nisab
+    return { total: +total.toFixed(2), due: +(Math.max(0, total) * 0.025).toFixed(2), nisabG: nisabG, note: true };
+  };
+  function zakatUi() {
+    var cash = h('input', { class: 'mx-in', type: 'number', placeholder: T('كاش ومدخرات', 'Cash & savings') });
+    var gold = h('input', { class: 'mx-in', type: 'number', placeholder: T('قيمة الذهب', 'Gold value') });
+    var silver = h('input', { class: 'mx-in', type: 'number', placeholder: T('قيمة الفضة', 'Silver value') });
+    var debts = h('input', { class: 'mx-in', type: 'number', placeholder: T('ديون عليك', 'Debts you owe') });
+    var out = h('div', { class: 'mx-lbl', style: 'text-align:center;min-height:24px' });
+    function go() {
+      var total = (+cash.value || 0) + (+gold.value || 0) + (+silver.value || 0) - (+debts.value || 0);
+      var due = Math.max(0, total) * 0.025;
+      out.textContent = T('الوعاء: ', 'Base: ') + (+total.toFixed(2)).toLocaleString('en') + T(' · الزكاة (٢.٥٪): ', ' · Zakat (2.5%): ') + (+due.toFixed(2)).toLocaleString('en');
+    }
+    [cash, gold, silver, debts].forEach(function (i) { i.addEventListener('input', go); });
+    MX.modal(T('حاسبة الزكاة 🕌', 'Zakat calculator 🕌'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-lbl' }, T('الزكاة ٢.٥٪ من الوعاء بعد خصم الديون. النصاب = قيمة ٨٥ جرام ذهب، تأكد من بلوغه.', 'Zakat is 2.5% of the base after debts. Nisab = value of 85g of gold; make sure you reach it.')),
+      cash, gold, silver, debts, out));
+  }
+  MX.addTool({ id: 'zakat', group: 'tools', icon: '🕌', ar: 'حاسبة الزكاة', en: 'Zakat calculator', run: zakatUi });
+  MX.feature('zakat', 'بيحسب زكاة المال ٢.٥٪ بعد جمع الأصول وخصم الديون', 'Calculates 2.5% zakat on assets after deducting debts');
+
+  /* ---------- loan ---------- */
+  U.loan = function (principal, annualPct, months) {
+    principal = +principal || 0; annualPct = +annualPct || 0; months = Math.max(1, months | 0 || 1);
+    var r = annualPct / 1200;
+    var pay = r === 0 ? principal / months : principal * r / (1 - Math.pow(1 + r, -months));
+    var total = pay * months;
+    return { monthly: +pay.toFixed(2), total: +total.toFixed(2), interest: +(total - principal).toFixed(2) };
+  };
+  function loanUi() {
+    var p = h('input', { class: 'mx-in', type: 'number', placeholder: T('المبلغ', 'Amount') });
+    var pct = h('input', { class: 'mx-in', type: 'number', placeholder: T('الفايدة السنوية ٪', 'Annual rate %') });
+    var m = h('input', { class: 'mx-in', type: 'number', placeholder: T('عدد الشهور', 'Months') });
+    var out = h('div', { class: 'mx-lbl', style: 'text-align:center;min-height:24px' });
+    function go() {
+      if (!p.value || !m.value) { out.textContent = ''; return; }
+      var r = U.loan(p.value, pct.value, m.value);
+      out.textContent = T('القسط: ', 'Monthly: ') + r.monthly.toLocaleString('en') + T(' · الإجمالي: ', ' · Total: ') + r.total.toLocaleString('en') + T(' · الفايدة: ', ' · Interest: ') + r.interest.toLocaleString('en');
+    }
+    [p, pct, m].forEach(function (i) { i.addEventListener('input', go); });
+    MX.modal(T('حاسبة القروض 🏦', 'Loan calculator 🏦'), h('div', { class: 'mx-col' }, p, pct, m, out));
+  }
+  MX.addTool({ id: 'loancalc', group: 'tools', icon: '🏦', ar: 'حاسبة أقساط القروض', en: 'Loan installment calculator', run: loanUi });
+  MX.feature('loancalc', 'بيحسب القسط الشهري وإجمالي الفايدة لأي قرض', 'Calculates monthly installments and total interest for any loan');
+
+  /* ---------- fuel ---------- */
+  U.fuel = function (km, liters, price) {
+    km = +km || 0; liters = +liters || 0; price = +price || 0;
+    return {
+      per100: liters > 0 && km > 0 ? +(liters / km * 100).toFixed(2) : null,
+      cost: +(liters * price).toFixed(2),
+      perKm: km > 0 ? +(liters * price / km).toFixed(3) : null
+    };
+  };
+  function fuelUi() {
+    var km = h('input', { class: 'mx-in', type: 'number', placeholder: T('كيلومترات', 'Kilometers') });
+    var l = h('input', { class: 'mx-in', type: 'number', placeholder: T('لترات', 'Liters') });
+    var pr = h('input', { class: 'mx-in', type: 'number', placeholder: T('سعر اللتر', 'Price per liter') });
+    var out = h('div', { class: 'mx-lbl', style: 'text-align:center;min-height:24px' });
+    function go() {
+      if (!km.value || !l.value) { out.textContent = ''; return; }
+      var r = U.fuel(km.value, l.value, pr.value);
+      out.textContent = T('الاستهلاك: ', 'Consumption: ') + r.per100 + T(' لتر/١٠٠كم', ' L/100km') + (pr.value ? T(' · التكلفة: ', ' · Cost: ') + r.cost + T(' · للكم: ', ' · per km: ') + r.perKm : '');
+    }
+    [km, l, pr].forEach(function (i) { i.addEventListener('input', go); });
+    MX.modal(T('حاسبة البنزين ⛽', 'Fuel calculator ⛽'), h('div', { class: 'mx-col' }, km, l, pr, out));
+  }
+  MX.addTool({ id: 'fuel', group: 'tools', icon: '⛽', ar: 'حاسبة استهلاك البنزين', en: 'Fuel consumption calculator', run: fuelUi });
+  MX.feature('fuel', 'بيحسب استهلاك عربيتك للبنزين وتكلفة الكيلومتر', 'Calculates your car fuel consumption and cost per kilometer');
+
+  /* ---------- percentage ---------- */
+  U.pct = {
+    of: function (p, v) { return +((+p || 0) * (+v || 0) / 100).toFixed(4); },
+    what: function (part, whole) { return whole ? +((+part) / (+whole) * 100).toFixed(2) : null; },
+    change: function (from, to) { return from ? +(((+to) - (+from)) / (+from) * 100).toFixed(2) : null; }
+  };
+  function pctUi() {
+    var a = h('input', { class: 'mx-in', type: 'number', placeholder: '٪' });
+    var b = h('input', { class: 'mx-in', type: 'number', placeholder: T('من', 'of') });
+    var c = h('input', { class: 'mx-in', type: 'number', placeholder: T('الجزء', 'part') });
+    var d = h('input', { class: 'mx-in', type: 'number', placeholder: T('الكل', 'whole') });
+    var e = h('input', { class: 'mx-in', type: 'number', placeholder: T('من قيمة', 'from') });
+    var f = h('input', { class: 'mx-in', type: 'number', placeholder: T('إلى قيمة', 'to') });
+    var o1 = h('div', { class: 'mx-lbl', style: 'text-align:center' });
+    var o2 = h('div', { class: 'mx-lbl', style: 'text-align:center' });
+    var o3 = h('div', { class: 'mx-lbl', style: 'text-align:center' });
+    function go() {
+      o1.textContent = a.value && b.value ? a.value + '% ' + T('من', 'of') + ' ' + b.value + ' = ' + U.pct.of(a.value, b.value) : '';
+      o2.textContent = c.value && d.value ? c.value + ' ' + T('هي', 'is') + ' ' + U.pct.what(c.value, d.value) + '% ' + T('من', 'of') + ' ' + d.value : '';
+      o3.textContent = e.value && f.value ? T('التغير: ', 'Change: ') + U.pct.change(e.value, f.value) + '%' : '';
+    }
+    [a, b, c, d, e, f].forEach(function (i) { i.addEventListener('input', go); });
+    MX.modal(T('حاسبة النسب ％', 'Percentage calculator ％'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-row', style: 'gap:6px;justify-content:center' }, a, b), o1,
+      h('div', { class: 'mx-row', style: 'gap:6px;justify-content:center' }, c, d), o2,
+      h('div', { class: 'mx-row', style: 'gap:6px;justify-content:center' }, e, f), o3));
+  }
+  MX.addTool({ id: 'pct', group: 'tools', icon: '％', ar: 'حاسبة النسب المئوية', en: 'Percentage calculator', run: pctUi });
+  MX.feature('pct', 'بيحسب النسب المئوية بثلاث طرق: نسبة من رقم ونسبة جزء من كل ونسبة التغير', 'Three-way percentage calculator: percent of, part of whole, percent change');
+
+  /* ---------- reading time ---------- */
+  U.readTime = function (text, wpm) {
+    var words = (String(text).trim().match(/\S+/g) || []).length;
+    var mins = words / (wpm || 200);
+    return { words: words, mins: mins < 1 ? Math.ceil(mins * 60) + 's' : Math.ceil(mins) + 'm', raw: mins };
+  };
+  function readUi() {
+    var ta = h('textarea', { class: 'mx-in', rows: '6', style: 'width:100%', placeholder: T('الصق النص…', 'Paste the text…') });
+    var out = h('div', { class: 'mx-lbl', style: 'text-align:center;min-height:24px' });
+    ta.addEventListener('input', function () {
+      var r = U.readTime(ta.value);
+      out.textContent = r.words ? r.words + ' ' + T('كلمة · وقت القراءة ≈ ', 'words · read time ≈ ') + r.mins.replace('s', T(' ثانية', 's')).replace('m', T(' دقيقة', ' min')) : '';
+    });
+    MX.modal(T('وقت القراءة 📖', 'Reading time 📖'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-lbl' }, T('بيقدر وقت قراءة أي نص (٢٠٠ كلمة في الدقيقة)', 'Estimates reading time for any text (200 wpm)')),
+      ta, out));
+  }
+  MX.addTool({ id: 'readtime', group: 'tools', icon: '📖', ar: 'حاسبة وقت القراءة', en: 'Reading time estimator', run: readUi });
+  MX.feature('readtime', 'بيقدر وقت قراءة أي نص قبل ما تبعته أو تقراه', 'Estimates how long any text takes to read');
+
+  /* ---------- daily quote ---------- */
+  var QUOTES = [
+    ['من جد وجد ومن زرع حصد', 'Who strives shall find, who sows shall reap'],
+    ['العلم نور والجهل ظلام', 'Knowledge is light, ignorance is darkness'],
+    ['الصبر مفتاح الفرج', 'Patience is the key to relief'],
+    ['خير الكلام ما قل ودل', 'The best speech is brief and meaningful'],
+    ['الوقت كالسيف إن لم تقطعه قطعك', 'Time is a sword: cut it or it cuts you'],
+    ['الصديق وقت الضيق', 'A friend in need is a friend indeed'],
+    ['العصفور في اليد خير من عشرة على الشجرة', 'A bird in hand is worth ten on the tree'],
+    ['الجار قبل الدار', 'Choose the neighbor before the house'],
+    ['درهم وقاية خير من قنطار علاج', 'An ounce of prevention beats a pound of cure'],
+    ['الطيور على أشكالها تقع', 'Birds of a feather flock together'],
+    ['إذا كان الكلام من فضة فالسكوت من ذهب', 'If speech is silver, silence is gold'],
+    ['القناعة كنز لا يفنى', 'Contentment is an endless treasure']
+  ];
+  U.quote = function (dayIndex) {
+    var d = dayIndex != null ? dayIndex : Math.floor(Date.now() / 86400000);
+    return QUOTES[d % QUOTES.length];
+  };
+  function quoteUi() {
+    var q = U.quote();
+    var out = h('div', { class: 'mx-lbl', style: 'text-align:center;font-size:19px;padding:12px;background:#222;border-radius:10px' }, '“' + q[0] + '”');
+    MX.modal(T('حكمة اليوم 🌅', 'Quote of the day 🌅'), h('div', { class: 'mx-col' },
+      out,
+      h('div', { class: 'mx-row', style: 'justify-content:center;gap:6px' },
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () {
+          var r = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+          out.textContent = '“' + r[0] + '”';
+        } }, T('واحدة تانية 🎲', 'Another 🎲')),
+        h('button', { type: 'button', class: 'mx-b sm', onclick: function () { MX.insert(out.textContent.replace(/[“”]/g, '')); MX.toast(T('اتنسخ للرسالة', 'Copied to message')); } }, T('ابعتها', 'Send it')))));
+  }
+  MX.addTool({ id: 'quote', group: 'fun', icon: '🌅', ar: 'حكمة اليوم', en: 'Quote of the day', run: quoteUi });
+  MX.feature('quote', 'حكمة جديدة كل يوم من الأمثلة الشعبية مع إمكانية إرسالها', 'A daily folk wisdom quote you can send to friends');
+});
