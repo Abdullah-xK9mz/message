@@ -1928,4 +1928,24 @@ window.__mx && window.__mx.module('calc', function (MX) {
   mini({ id: 'avg', icon: '📊', title: T('إحصاء أرقام', 'Number statistics'), ar: 'مجموع ومتوسط ووسيط لأرقام', en: 'Sum, average and median of numbers',
     fields: [F('الأرقام (مفصولة بمسافة أو فاصلة)', 'Numbers (space or comma separated)', 'area', '5, 8, 12, 3, 9')],
     fn: function (t) { var a = (t.match(/-?\d+(\.\d+)?/g) || []).map(Number); if (!a.length) throw new Error(T('ادخل أرقام', 'Enter numbers')); var s = a.reduce(function (x, y) { return x + y; }, 0), b = a.slice().sort(function (x, y) { return x - y; }), md = b.length % 2 ? b[(b.length - 1) / 2] : (b[b.length / 2 - 1] + b[b.length / 2]) / 2; return T('العدد ' + a.length + '\nالمجموع ' + s + '\nالمتوسط ' + (s / a.length).toFixed(2) + '\nالوسيط ' + md + '\nأصغر ' + b[0] + ' وأكبر ' + b[b.length - 1], 'Count ' + a.length + '\nSum ' + s + '\nAverage ' + (s / a.length).toFixed(2) + '\nMedian ' + md + '\nMin ' + b[0] + ' Max ' + b[b.length - 1]); } });
+
+  function gcd(a, b) { return b ? gcd(b, a % b) : a; }
+  mini({ id: 'gcd', icon: '➗', title: T('القاسم والمضاعف المشترك', 'GCD and LCM'), ar: 'القاسم المشترك الأكبر والمضاعف المشترك الأصغر', en: 'GCD and LCM of numbers',
+    fields: [F('الأرقام', 'Numbers', 'text', '12, 18, 30')],
+    fn: function (t) { var a = (t.match(/\d+/g) || []).map(Number).filter(Boolean); if (a.length < 2) throw new Error(T('ادخل رقمين على الأقل', 'Enter at least two numbers')); var g = a.reduce(gcd), l = a.reduce(function (x, y) { return x / gcd(x, y) * y; }); return 'GCD ' + g + '\nLCM ' + l; } });
+  mini({ id: 'prime', icon: '🧮', title: T('الأعداد الأولية', 'Prime check and factors'), ar: 'فحص العدد الأولي وتحليله لعوامل', en: 'Prime check and prime factors',
+    fields: [F('العدد', 'Number', 'number', 360)],
+    fn: function (v) { var x = Math.floor(n(v)); if (x < 2 || x > 1e12) throw new Error('2 - 1e12'); var f = [], y = x; for (var d = 2; d * d <= y; d++) while (y % d === 0) { f.push(d); y /= d; } if (y > 1) f.push(y); return (f.length === 1 ? T('عدد أولي', 'Prime') : T('مش أولي', 'Not prime')) + '\n' + f.join(' × '); } });
+  mini({ id: 'speed', icon: '🚗', title: T('سرعة ومسافة ووقت', 'Speed, distance, time'), ar: 'حاسبة السرعة والمسافة والوقت', en: 'Speed, distance and time calculator',
+    fields: [F('المسافة كم', 'Distance km', 'number', 150), F('السرعة كم/س', 'Speed km/h', 'number', 90)],
+    fn: function (d, v) { d = n(d); v = n(v); if (!v) throw new Error(T('السرعة صفر', 'Speed is zero')); var m = Math.round(d / v * 60); return T('الوقت: ' + Math.floor(m / 60) + ' ساعة و' + m % 60 + ' دقيقة', 'Time: ' + Math.floor(m / 60) + ' h ' + m % 60 + ' min'); } });
+  mini({ id: 'gpa', icon: '🎓', title: T('حاسبة المعدل', 'GPA / average grade'), ar: 'حاسبة المعدل من درجات وساعات', en: 'GPA / weighted grade average',
+    fields: [F('الدرجات (درجة:وزن) مثال 90:3, 80:2', 'Grades (grade:weight) e.g. 90:3, 80:2', 'text', '90:3, 80:2, 70:1')],
+    fn: function (t) { var p = t.split(/[,،\n]/).map(function (x) { return x.trim().split(':').map(Number); }).filter(function (x) { return x[0] === x[0]; }), w = 0, s = 0; p.forEach(function (x) { var k = x[1] === undefined || isNaN(x[1]) ? 1 : x[1]; s += x[0] * k; w += k; }); if (!w) throw new Error(T('ادخل درجات', 'Enter grades')); return T('المعدل: ', 'Average: ') + (s / w).toFixed(2); } });
+  mini({ id: 'fuel', icon: '⛽', title: T('استهلاك البنزين', 'Fuel cost'), ar: 'تكلفة البنزين لرحلة', en: 'Trip fuel cost',
+    fields: [F('المسافة كم', 'Distance km', 'number', 200), F('لتر/100كم', 'L/100km', 'number', 8), F('سعر اللتر', 'Price per liter', 'number', 17.5)],
+    fn: function (d, c, p) { d = n(d); c = n(c); p = n(p); var l = d * c / 100; return T('اللترات: ' + l.toFixed(1) + '\nالتكلفة: ' + (l * p).toFixed(2), 'Liters: ' + l.toFixed(1) + '\nCost: ' + (l * p).toFixed(2)); } });
+  mini({ id: 'dedupe', icon: '🧹', title: T('ترتيب وحذف المكرر', 'Sort and dedupe lines'), ar: 'ترتيب السطور وحذف المكرر', en: 'Sort lines and remove duplicates', rows: 6,
+    fields: [F('السطور', 'Lines', 'area', 'b\na\nb\nc'), F('العملية', 'Mode', 'select', 'su', { opts: [['su', T('ترتيب + حذف مكرر', 'Sort + dedupe')], ['d', T('حذف مكرر فقط', 'Dedupe only')], ['s', T('ترتيب فقط', 'Sort only')], ['r', T('عكس الترتيب', 'Reverse')]] })],
+    fn: function (t, m) { var l = t.split('\n').filter(function (x) { return x.trim() !== ''; }); if (m === 'su' || m === 'd') l = l.filter(function (x, i) { return l.indexOf(x) === i; }); if (m === 'su' || m === 's') l.sort(function (a, b) { return a.localeCompare(b); }); if (m === 'r') l.reverse(); return l.join('\n'); } });
 });
