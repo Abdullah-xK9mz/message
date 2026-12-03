@@ -5522,3 +5522,135 @@ window.__mx && window.__mx.module('tools4', function (MX) {
   MX.addTool({ id: 'quote', group: 'fun', icon: '🌅', ar: 'حكمة اليوم', en: 'Quote of the day', run: quoteUi });
   MX.feature('quote', 'حكمة جديدة كل يوم من الأمثلة الشعبية مع إمكانية إرسالها', 'A daily folk wisdom quote you can send to friends');
 });
+/* BMI, ideal weight, water intake, pace calculator, sleep calculator */
+window.__mx && window.__mx.module('health', function (MX) {
+  var h = MX.h, T = MX.T;
+  var U = MX.health = {};
+
+  /* ---------- BMI ---------- */
+  U.bmi = function (kg, cm) {
+    kg = +kg || 0; cm = +cm || 0;
+    if (!kg || !cm) return null;
+    var m = cm / 100, v = +(kg / (m * m)).toFixed(1);
+    var cat = v < 18.5 ? 0 : v < 25 ? 1 : v < 30 ? 2 : 3;
+    return { bmi: v, cat: cat };
+  };
+  U.bmiLabel = function (cat) {
+    return [T('نحافة', 'Underweight'), T('طبيعي ✅', 'Normal ✅'), T('وزن زايد', 'Overweight'), T('سمنة', 'Obese')][cat];
+  };
+  function bmiUi() {
+    var kg = h('input', { class: 'mx-in', type: 'number', placeholder: T('الوزن كجم', 'Weight kg') });
+    var cm = h('input', { class: 'mx-in', type: 'number', placeholder: T('الطول سم', 'Height cm') });
+    var out = h('div', { class: 'mx-lbl', style: 'text-align:center;font-size:19px;min-height:26px' });
+    function go() {
+      var r = U.bmi(kg.value, cm.value);
+      out.textContent = r ? 'BMI = ' + r.bmi + ' · ' + U.bmiLabel(r.cat) : '';
+    }
+    [kg, cm].forEach(function (i) { i.addEventListener('input', go); });
+    MX.modal(T('حاسبة BMI ⚖️', 'BMI calculator ⚖️'), h('div', { class: 'mx-col' }, kg, cm, out));
+  }
+  MX.addTool({ id: 'bmi', group: 'tools', icon: '⚖️', ar: 'حاسبة كتلة الجسم BMI', en: 'BMI calculator', run: bmiUi });
+  MX.feature('bmi', 'بيحسب مؤشر كتلة الجسم ويقولك فئتك', 'Calculates body mass index and tells your category');
+
+  /* ---------- ideal weight ---------- */
+  U.idealW = function (cm, male) {
+    cm = +cm || 0;
+    if (cm < 100) return null;
+    var inch = cm / 2.54;
+    var base = male === false ? 45.5 : 50;
+    return +(base + 2.3 * (inch - 60)).toFixed(1);
+  };
+  function idealUi() {
+    var cm = h('input', { class: 'mx-in', type: 'number', placeholder: T('الطول سم', 'Height cm') });
+    var male = h('select', { class: 'mx-in', style: 'width:110px' },
+      h('option', { value: 'm' }, T('ولد', 'Male')), h('option', { value: 'f' }, T('بنت', 'Female')));
+    var out = h('div', { class: 'mx-lbl', style: 'text-align:center;min-height:24px' });
+    function go() {
+      var w = U.idealW(cm.value, male.value === 'm');
+      out.textContent = w ? T('الوزن المثالي ≈ ', 'Ideal weight ≈ ') + w + T(' كجم', ' kg') : '';
+    }
+    cm.addEventListener('input', go); male.addEventListener('change', go);
+    MX.modal(T('الوزن المثالي 🎯', 'Ideal weight 🎯'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-lbl' }, T('معادلة Devine التقريبية', 'The Devine formula estimate')),
+      cm, male, out));
+  }
+  MX.addTool({ id: 'idealw', group: 'tools', icon: '🎯', ar: 'حاسبة الوزن المثالي', en: 'Ideal weight calculator', run: idealUi });
+  MX.feature('idealw', 'بيقدر وزنك المثالي حسب طولك', 'Estimates your ideal weight from your height');
+
+  /* ---------- water ---------- */
+  U.water = function (kg, activeMin) {
+    kg = +kg || 0; activeMin = +activeMin || 0;
+    if (!kg) return null;
+    var ml = kg * 33 + activeMin * 12;
+    return { ml: ml, liters: +(ml / 1000).toFixed(1), cups: Math.round(ml / 250) };
+  };
+  function waterUi() {
+    var kg = h('input', { class: 'mx-in', type: 'number', placeholder: T('الوزن كجم', 'Weight kg') });
+    var act = h('input', { class: 'mx-in', type: 'number', placeholder: T('دقائق رياضة يوميا', 'Daily exercise min') });
+    var out = h('div', { class: 'mx-lbl', style: 'text-align:center;font-size:19px;min-height:26px' });
+    function go() {
+      var r = U.water(kg.value, act.value);
+      out.textContent = r ? '💧 ' + r.liters + T(' لتر يوميا ≈ ', ' L daily ≈ ') + r.cups + T(' كوباية', ' cups') : '';
+    }
+    [kg, act].forEach(function (i) { i.addEventListener('input', go); });
+    MX.modal(T('احتياجك من المية 💧', 'Water intake 💧'), h('div', { class: 'mx-col' }, kg, act, out));
+  }
+  MX.addTool({ id: 'water', group: 'tools', icon: '💧', ar: 'حاسبة شرب المية اليومية', en: 'Daily water calculator', run: waterUi });
+  MX.feature('water', 'بيحسب احتياجك اليومي من المية حسب وزنك ونشاطك', 'Calculates your daily water needs from weight and activity');
+
+  /* ---------- pace ---------- */
+  U.pace = function (km, mins) {
+    km = +km || 0; mins = +mins || 0;
+    if (!km || !mins) return null;
+    var p = mins / km;
+    var pm = Math.floor(p), ps = Math.round((p - pm) * 60);
+    return { perKm: pm + ':' + (ps < 10 ? '0' : '') + ps, speed: +(km / (mins / 60)).toFixed(1) };
+  };
+  U.paceTime = function (km, perKmMin) {
+    return +(km * perKmMin).toFixed(1);
+  };
+  function paceUi() {
+    var km = h('input', { class: 'mx-in', type: 'number', placeholder: T('مسافة كم', 'Distance km') });
+    var mins = h('input', { class: 'mx-in', type: 'number', placeholder: T('الوقت بالدقائق', 'Time in minutes') });
+    var out = h('div', { class: 'mx-lbl', style: 'text-align:center;min-height:24px' });
+    function go() {
+      var r = U.pace(km.value, mins.value);
+      out.textContent = r ? '🏃 ' + r.perKm + T(' دقيقة/كم · سرعتك ', ' min/km · speed ') + r.speed + T(' كم/س', ' km/h') : '';
+    }
+    [km, mins].forEach(function (i) { i.addEventListener('input', go); });
+    MX.modal(T('حاسبة الجري 🏃', 'Running pace 🏃'), h('div', { class: 'mx-col' }, km, mins, out));
+  }
+  MX.addTool({ id: 'pace', group: 'tools', icon: '🏃', ar: 'حاسبة سرعة الجري', en: 'Running pace calculator', run: paceUi });
+  MX.feature('pace', 'بيحسب سرعتك في الجري بالدقيقة لكل كيلومتر', 'Calculates your running pace per kilometer and speed');
+
+  /* ---------- sleep ---------- */
+  U.sleep = function (wakeHour, wakeMin) {
+    wakeHour = +wakeHour || 0; wakeMin = +wakeMin || 0;
+    var wake = wakeHour * 60 + wakeMin, times = [];
+    for (var c = 6; c >= 4; c--) {
+      var bed = (wake - c * 90 - 15 + 1440) % 1440;
+      var hh = Math.floor(bed / 60), mm = bed % 60;
+      times.push((hh < 10 ? '0' : '') + hh + ':' + (mm < 10 ? '0' : '') + mm);
+    }
+    return times;
+  };
+  function sleepUi() {
+    var hh = h('input', { class: 'mx-in', type: 'number', value: '7', min: '0', max: '23', style: 'width:70px' });
+    var mm = h('input', { class: 'mx-in', type: 'number', value: '0', min: '0', max: '59', style: 'width:70px' });
+    var out = h('div', { class: 'mx-col', style: 'gap:4px' });
+    function go() {
+      out.innerHTML = '';
+      U.sleep(hh.value, mm.value).forEach(function (t, i) {
+        out.appendChild(h('div', { class: 'mx-lbl', style: 'text-align:center;background:#222;border-radius:8px;padding:5px' },
+          t + '  (' + (6 - i) + T(' دورات نوم', ' sleep cycles') + ')'));
+      });
+    }
+    [hh, mm].forEach(function (i) { i.addEventListener('input', go); });
+    MX.modal(T('حاسبة النوم 😴', 'Sleep calculator 😴'), h('div', { class: 'mx-col' },
+      h('div', { class: 'mx-lbl', style: 'text-align:center' }, T('هتصحى الساعة كام؟ النوم بيتقسم لدورات ٩٠ دقيقة، الصحيان بين دورتين بيخلك أريح', 'When do you wake up? Sleep runs in 90-minute cycles; waking between cycles feels better')),
+      h('div', { class: 'mx-row', style: 'justify-content:center;gap:6px' }, hh, mm), out));
+    go();
+  }
+  MX.addTool({ id: 'sleepcalc', group: 'tools', icon: '😴', ar: 'حاسبة مواعيد النوم', en: 'Sleep cycle calculator', run: sleepUi });
+  MX.feature('sleepcalc', 'بيقولك تنام الساعة كام عشان تصحى نشيط حسب دورات النوم', 'Tells you when to sleep to wake up refreshed based on sleep cycles');
+});
