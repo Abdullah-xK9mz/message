@@ -91,6 +91,19 @@
     return { close: close, card: card, ov: ov };
   };
   MX.btn = function (label, fn, cls) { return h('button', { type: 'button', class: 'mx-b ' + (cls || ''), onclick: fn }, label); };
+  MX.vars = function (t) {
+    var d = new Date(), L = AR() ? 'ar-EG' : 'en-GB';
+    return String(t).replace(/\{(date|time|day|chat|hijri)\}/g, function (m, k) {
+      try {
+        if (k === 'date') return new Intl.DateTimeFormat(L, { day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+        if (k === 'time') return new Intl.DateTimeFormat(L, { hour: '2-digit', minute: '2-digit' }).format(d);
+        if (k === 'day') return new Intl.DateTimeFormat(L, { weekday: 'long' }).format(d);
+        if (k === 'hijri') return new Intl.DateTimeFormat('ar-SA-u-ca-islamic-umalqura-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+        if (k === 'chat') return MX.chatName();
+      } catch (e) {}
+      return m;
+    });
+  };
   MX.chatName = function () { var n = MX.$('main header .truncate.font-semibold'); return n ? n.textContent.trim() : ''; };
 
   MX.css([
@@ -231,7 +244,7 @@ window.__mx && window.__mx.module('emoji', function (MX) {
       }
     }
     var sn = MX.get('snippets', []), mm = before.match(/(?:^|\s)(\/[\w\u0600-\u06FF]{1,20}) $/);
-    if (mm) { var f = sn.filter(function (x) { return '/' + x.k === mm[1]; })[0]; if (f) { var start = before.length - mm[1].length - 1; MX.setText(before.slice(0, start) + f.v + v.slice(s), start + f.v.length); } }
+    if (mm) { var f = sn.filter(function (x) { return '/' + x.k === mm[1]; })[0]; if (f) { var start = before.length - mm[1].length - 1; MX.setText(before.slice(0, start) + MX.vars(f.v) + v.slice(s), start + MX.vars(f.v).length); } }
   }, true);
 
   MX.feature('emoji.picker', 'لوحة إيموجي كاملة جوه الشات (أكتر من 1300 إيموجي، بحث بالعربي والإنجليزي، الأخيرة)', 'Full emoji picker in the chat (1300+, bilingual search, recents)');
@@ -875,17 +888,17 @@ window.__mx && window.__mx.module('chat', function (MX) {
 
   /* ===== snippets (quick replies) ===== */
   MX.openSnippets = function () {
-    var list = h('div', { class: 'mx-col' }), k = h('input', { class: 'mx-in', placeholder: T('الاسم المختصر (مثلاً: شكرا)', 'Short name (e.g. thanks)'), maxlength: 20 }), v = h('textarea', { class: 'mx-in', rows: 2, placeholder: T('النص الكامل', 'Full text') });
+    var list = h('div', { class: 'mx-col' }), k = h('input', { class: 'mx-in', placeholder: T('الاسم المختصر (مثلاً: شكرا)', 'Short name (e.g. thanks)'), maxlength: 20 }), v = h('textarea', { class: 'mx-in', rows: 2, placeholder: T('النص الكامل ({date} {time} {chat} متاحة)', 'Full text ({date} {time} {chat} available)') });
     function render() {
       list.replaceChildren(); var l = MX.get('snippets', []);
       if (!l.length) list.append(h('div', { class: 'mx-lbl' }, T('مفيش ردود جاهزة لسه. اكتب اسم ونص واضغط إضافة. بعدها اكتب /الاسم + مسافة في الشات.', 'No snippets yet. Add one, then type /name + space in the chat.')));
-      l.forEach(function (s, i) { list.append(h('div', { class: 'mx-bm' }, h('b', null, '/' + s.k), h('div', { dir: 'auto' }, s.v), h('div', { class: 'mx-row' }, MX.btn(T('أدخل', 'Insert'), function () { MX.insert(s.v); }, 'sm'), MX.btn(T('حذف', 'Delete'), function () { var a = MX.get('snippets', []); a.splice(i, 1); MX.set('snippets', a); render(); }, 'sm')))); });
+      l.forEach(function (s, i) { list.append(h('div', { class: 'mx-bm' }, h('b', null, '/' + s.k), h('div', { dir: 'auto' }, s.v), h('div', { class: 'mx-row' }, MX.btn(T('أدخل', 'Insert'), function () { MX.insert(MX.vars(s.v)); }, 'sm'), MX.btn(T('حذف', 'Delete'), function () { var a = MX.get('snippets', []); a.splice(i, 1); MX.set('snippets', a); render(); }, 'sm')))); });
     }
     var add = MX.btn(T('إضافة', 'Add'), function () { var key = k.value.trim().replace(/^\//, '').replace(/\s+/g, '_'), val = v.value; if (!key || !val.trim()) return MX.toast(T('اكتب الاسم والنص', 'Enter name and text')); var a = MX.get('snippets', []).filter(function (x) { return x.k !== key; }); a.unshift({ k: key, v: val }); MX.set('snippets', a); k.value = v.value = ''; render(); }, 'pri');
     MX.modal(T('ردود جاهزة', 'Quick replies'), h('div', { class: 'mx-col' }, k, v, add, list)); render();
   };
   MX.addTool({ id: 'snippets', group: 'chat', icon: '⚡', ar: 'ردود جاهزة', en: 'Quick replies', run: MX.openSnippets });
-  MX.cmdHooks.push(function (s, ls) { return MX.get('snippets', []).filter(function (x) { return ls && (x.k.toLowerCase().indexOf(ls) > -1); }).slice(0, 5).map(function (x) { return { icon: '⚡', label: '/' + x.k + ' · ' + x.v.slice(0, 40), run: function () { MX.insert(x.v); } }; }); });
+  MX.cmdHooks.push(function (s, ls) { return MX.get('snippets', []).filter(function (x) { return ls && (x.k.toLowerCase().indexOf(ls) > -1); }).slice(0, 5).map(function (x) { return { icon: '⚡', label: '/' + x.k + ' · ' + x.v.slice(0, 40), run: function () { MX.insert(MX.vars(x.v)); } }; }); });
 
   /* ===== text styles ===== */
   function mapChars(s, up, lo, dg) { return Array.from(s).map(function (c) { var n = c.codePointAt(0); if (n >= 65 && n <= 90 && up) return String.fromCodePoint(up + n - 65); if (n >= 97 && n <= 122 && lo) return String.fromCodePoint(lo + n - 97); if (n >= 48 && n <= 57 && dg) return String.fromCodePoint(dg + n - 48); return c; }).join(''); }
@@ -935,6 +948,7 @@ window.__mx && window.__mx.module('chat', function (MX) {
   MX.feature('msg.tts', 'قراءة الرسايل بصوت (عربي أو إنجليزي تلقائي)', 'Read messages aloud (auto Arabic/English)');
   MX.feature('msg.bookmarks', 'مفضلة الرسايل مع بحث وتصدير', 'Bookmarked messages with search and export');
   MX.feature('chat.export', 'تصدير المحادثة TXT / HTML / JSON / نسخ / طباعة', 'Export chat as TXT / HTML / JSON / copy / print');
+  MX.feature('snippets.vars', 'متغيرات في الردود الجاهزة: {date} {time} {day} {hijri} {chat} بتتبدل وقت الكتابة', 'Variables in quick replies: {date} {time} {day} {hijri} {chat} are filled in when used');
   MX.feature('snippets', 'ردود جاهزة: احفظ نص واكتب /اسم + مسافة لتوسيعه', 'Quick replies: save text, type /name + space to expand');
   MX.feature('text.styles', '14 نمط كتابة (عريض، مائل، مشطوب، مقلوب، دوائر، كشيدة عربي…)', '14 text styles (bold, italic, strike, flipped, circled, Arabic kashida…)');
 });
@@ -1679,4 +1693,101 @@ window.__mx && window.__mx.module('extra', function (MX) {
   }
   MX.addTool({ id: 'passgen', group: 'privacy', icon: '🔑', ar: 'مولّد كلمات سر قوية', en: 'Strong password generator', run: passgen });
   MX.feature('passgen', 'مولّد كلمات سر عشوائية آمنة (8 لـ 48 حرف) على جهازك', 'Secure random password generator (8 to 48 chars), on-device');
+});
+window.__mx && window.__mx.module('media', function (MX) {
+  var h = MX.h, T = MX.T;
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+  /* ---------- photo editor ---------- */
+  var FILTERS = [['none', T('بدون', 'None'), 'none'], ['gray', T('أبيض وأسود', 'B&W'), 'grayscale(1)'], ['sepia', T('سيبيا', 'Sepia'), 'sepia(.9)'], ['warm', T('دافئ', 'Warm'), 'saturate(1.4) sepia(.25) hue-rotate(-10deg)'], ['cool', T('بارد', 'Cool'), 'saturate(1.2) hue-rotate(15deg)'], ['bright', T('مضيء', 'Bright'), 'brightness(1.25) contrast(1.05)'], ['contrast', T('تباين', 'Contrast'), 'contrast(1.4)'], ['blur', T('تغبيش', 'Blur'), 'blur(3px)'], ['invert', T('معكوس', 'Invert'), 'invert(1)']];
+  function photo(file0) {
+    var st = { img: null, filter: 'none', rot: 0, flip: false, max: 1280, top: '', bottom: '' }, cv = h('canvas', { style: 'width:100%;height:auto;border-radius:12px;background:var(--muted,#2a2926);max-height:50dvh;object-fit:contain' });
+    var fin = h('input', { type: 'file', accept: 'image/*', style: 'display:none', onchange: function () { load(fin.files[0]); } });
+    function load(f) { if (!f) return; var u = URL.createObjectURL(f), im = new Image(); im.onload = function () { st.img = im; paint(); }; im.src = u; }
+    function paint() {
+      if (!st.img) { cv.width = 600; cv.height = 300; var x0 = cv.getContext('2d'); x0.fillStyle = '#888'; x0.font = '28px sans-serif'; x0.textAlign = 'center'; x0.fillText(T('اختار صورة', 'Choose a photo'), 300, 150); return; }
+      var im = st.img, s = Math.min(1, st.max / Math.max(im.width, im.height)), w = Math.round(im.width * s), hh = Math.round(im.height * s), sw = st.rot % 180 ? hh : w, sh = st.rot % 180 ? w : hh;
+      cv.width = sw; cv.height = sh; var x = cv.getContext('2d'); x.save(); x.translate(sw / 2, sh / 2); x.rotate(st.rot * Math.PI / 180); if (st.flip) x.scale(-1, 1);
+      x.filter = FILTERS.filter(function (f) { return f[0] === st.filter; })[0][2]; x.drawImage(im, -w / 2, -hh / 2, w, hh); x.restore(); x.filter = 'none';
+      var fs = Math.round(sw / 10); x.font = '900 ' + fs + 'px Impact, Tahoma, Arial, sans-serif'; x.textAlign = 'center'; x.lineWidth = fs / 7; x.strokeStyle = '#000'; x.fillStyle = '#fff'; x.lineJoin = 'round';
+      if (st.top) { x.textBaseline = 'top'; x.strokeText(st.top, sw / 2, fs * .3, sw * .94); x.fillText(st.top, sw / 2, fs * .3, sw * .94); }
+      if (st.bottom) { x.textBaseline = 'bottom'; x.strokeText(st.bottom, sw / 2, sh - fs * .3, sw * .94); x.fillText(st.bottom, sw / 2, sh - fs * .3, sw * .94); }
+    }
+    MX._photoState = st;
+    function blob(type) { if (!st.img) { MX.toast(T('اختار صورة الأول', 'Choose a photo first')); return Promise.resolve(null); } return MX.canvasBlob(cv, type || 'image/jpeg', .9); }
+    var fr = h('div', { class: 'mx-row' }, FILTERS.map(function (f) { return h('button', { type: 'button', class: 'mx-b sm', onclick: function () { st.filter = f[0]; paint(); } }, f[1]); }));
+    var sz = h('select', { class: 'mx-in', onchange: function (e) { st.max = +e.target.value; paint(); } }, [[640, T('صغيرة 640', 'Small 640')], [1280, T('متوسطة 1280', 'Medium 1280')], [1920, T('كبيرة 1920', 'Large 1920')]].map(function (o) { return h('option', { value: o[0], selected: o[0] === 1280 }, o[1]); }));
+    var top = h('input', { class: 'mx-in', placeholder: T('كلام فوق', 'Top text'), oninput: function (e) { st.top = e.target.value; paint(); } }), bot = h('input', { class: 'mx-in', placeholder: T('كلام تحت', 'Bottom text'), oninput: function (e) { st.bottom = e.target.value; paint(); } });
+    MX.modal(T('محرر الصور', 'Photo editor'), h('div', { class: 'mx-card-b' }, fin, cv,
+      h('div', { class: 'mx-row' }, MX.btn(T('اختار صورة', 'Choose photo'), function () { fin.click(); }, 'pri'), MX.btn('⟳ 90°', function () { st.rot = (st.rot + 90) % 360; paint(); }), MX.btn(T('قلب', 'Flip'), function () { st.flip = !st.flip; paint(); }), sz),
+      fr, h('div', { class: 'mx-row' }, top, bot),
+      h('div', { class: 'mx-row' }, MX.btn(T('نزّل', 'Download'), function () { blob().then(function (b) { if (b) MX.download(b, 'photo.jpg'); }); }), MX.btn(T('ابعتها كصورة', 'Send as photo'), function () { blob().then(function (b) { if (b && MX.sendFile(new File([b], 'photo.jpg', { type: 'image/jpeg' }), 'media')) MX.toast(T('كمّل في شاشة الصورة', 'Finish in the photo dialog')); }); }, 'pri'))), { wide: true });
+    paint(); if (file0) load(file0);
+  }
+  MX.photoEditor = photo;
+  MX.addTool({ id: 'photo', group: 'tools', icon: '📷', ar: 'محرر صور: فلاتر، تدوير، تصغير، ميم', en: 'Photo editor: filters, rotate, resize, meme text', run: function () { photo(); } });
+  MX.feature('photo', 'محرر صور: 9 فلاتر، تدوير، قلب، تصغير الحجم، كلام فوق وتحت للميمز، تنزيل أو إرسال كصورة', 'Photo editor: 9 filters, rotate, flip, resize, top/bottom meme text, download or send as photo');
+
+  /* ---------- chat snapshot image ---------- */
+  function snap() {
+    var lis = MX.$$('[role=log] ol > li[id^=message-]'); if (!lis.length) return MX.toast(T('افتح محادثة الأول', 'Open a chat first'));
+    var n = h('input', { type: 'range', min: 1, max: Math.min(30, lis.length), value: Math.min(8, lis.length), style: 'flex:1' }), nl = h('b', null, String(Math.min(8, lis.length))), hide = h('input', { type: 'checkbox' });
+    var cv = h('canvas', { style: 'width:100%;height:auto;border-radius:12px;max-height:55dvh;object-fit:contain' });
+    function rows() { return lis.slice(-n.value).map(function (li) { var t = li.querySelector('.chat-message-text'); return { mine: /justify-end/.test(li.className), text: t ? t.textContent.trim() : T('[وسائط]', '[media]') }; }); }
+    function paint() {
+      nl.textContent = n.value; var R = rows(), W = 900, pad = 36, maxW = 640, f = '32px Tahoma, Arial, sans-serif', y = pad, boxes = [], c0 = document.createElement('canvas').getContext('2d'); c0.font = f;
+      R.forEach(function (r) { var lines = [], cur = ''; r.text.split('\n').forEach(function (p) { cur = ''; p.split(' ').forEach(function (w) { var t = cur ? cur + ' ' + w : w; if (c0.measureText(t).width > maxW - 40 && cur) { lines.push(cur); cur = w; } else cur = t; }); lines.push(cur); }); var bw = Math.min(maxW, Math.max.apply(null, lines.map(function (l) { return c0.measureText(l).width; })) + 40), bh = lines.length * 44 + 28; boxes.push({ r: r, lines: lines, bw: bw, bh: bh, y: y }); y += bh + 18; });
+      var title = hide.checked ? '' : MX.chatName(); var top = title ? 70 : 0; cv.width = W; cv.height = y + pad + top; var x = cv.getContext('2d');
+      x.fillStyle = '#0f1115'; x.fillRect(0, 0, W, cv.height); x.font = f;
+      if (title) { x.fillStyle = '#d4a84b'; x.font = '700 34px Tahoma, Arial, sans-serif'; x.textAlign = 'center'; x.fillText(title, W / 2, 52); x.font = f; }
+      boxes.forEach(function (b) { var bx = b.r.mine ? W - pad - b.bw : pad, by = b.y + top; x.fillStyle = b.r.mine ? '#7a5c14' : '#262b33'; x.beginPath(); if (x.roundRect) x.roundRect(bx, by, b.bw, b.bh, 22); else x.rect(bx, by, b.bw, b.bh); x.fill(); x.fillStyle = '#fff'; x.textBaseline = 'alphabetic';
+        var rtl = /[\u0600-\u06FF]/.test(b.r.text); x.direction = rtl ? 'rtl' : 'ltr'; x.textAlign = rtl ? 'right' : 'left'; b.lines.forEach(function (l, i) { x.fillText(l, rtl ? bx + b.bw - 20 : bx + 20, by + 44 + i * 44 - 6); }); });
+    }
+    n.oninput = paint; hide.onchange = paint;
+    MX.modal(T('صورة من المحادثة', 'Chat snapshot'), h('div', { class: 'mx-card-b' }, h('div', { class: 'mx-lbl' }, T('بتحوّل آخر رسايل لصورة تتشارك. النص بس، والوسائط بتظهر [وسائط].', 'Turns the latest messages into a shareable image. Text only; media shows as [media].')),
+      h('div', { class: 'mx-row' }, h('span', null, T('عدد الرسايل', 'Messages')), n, nl), h('label', { class: 'mx-row' }, hide, T('اخفي اسم المحادثة', 'Hide chat name')), cv,
+      h('div', { class: 'mx-row' }, MX.btn(T('نزّل PNG', 'Download PNG'), function () { MX.canvasBlob(cv).then(function (b) { MX.download(b, 'chat.png'); }); }), MX.btn(T('انسخ كصورة', 'Copy image'), function () { MX.canvasBlob(cv).then(function (b) { try { navigator.clipboard.write([new ClipboardItem({ 'image/png': b })]).then(function () { MX.toast(T('اتنسخت', 'Copied')); }); } catch (e) { MX.toast(T('النسخ مش مدعوم', 'Copy not supported')); } }); })))); paint();
+  }
+  MX.addTool({ id: 'snap', group: 'chat', icon: '📸', ar: 'صورة من المحادثة (لقطة)', en: 'Chat snapshot image', run: snap });
+  MX.feature('snap', 'لقطة محادثة كصورة PNG (آخر 1 لـ 30 رسالة) مع إخفاء الاسم', 'Chat snapshot as a PNG image (last 1 to 30 messages) with optional name hiding');
+
+  /* ---------- event countdowns ---------- */
+  function events() {
+    var body = h('div', { class: 'mx-card-b' }), m = MX.modal(T('عدّاد الأحداث', 'Event countdowns'), body);
+    function days(d) { var a = new Date(d + 'T00:00:00'), n = new Date(); n.setHours(0, 0, 0, 0); return Math.round((a - n) / 86400000); }
+    function render() {
+      var l = MX.get('events', []).sort(function (a, b) { return a.d < b.d ? -1 : 1; }); body.innerHTML = '';
+      var nm = h('input', { class: 'mx-in', placeholder: T('اسم الحدث (عيد ميلاد، امتحان…)', 'Event name (birthday, exam…)'), style: 'flex:1;min-width:120px' }), dt = h('input', { class: 'mx-in', type: 'date' });
+      body.append(h('div', { class: 'mx-row' }, nm, dt, MX.btn(T('إضافة', 'Add'), function () { if (!nm.value.trim() || !dt.value) return MX.toast(T('اكتب الاسم والتاريخ', 'Add a name and a date')); var a = MX.get('events', []); a.push({ id: uid(), n: nm.value.trim(), d: dt.value }); MX.set('events', a); render(); }, 'pri')));
+      if (!l.length) body.append(h('div', { class: 'mx-lbl' }, T('مفيش أحداث', 'No events')));
+      l.forEach(function (e) { var n = days(e.d), txt = n === 0 ? T('النهاردة!', 'Today!') : n > 0 ? T('فاضل ' + n + ' يوم', n + ' days left') : T('عدّى ' + (-n) + ' يوم', (-n) + ' days ago');
+        body.append(h('div', { class: 'mx-row', style: 'justify-content:space-between;border:1px solid var(--border,#444);border-radius:12px;padding:8px 10px' }, h('div', { style: 'min-width:0;flex:1' }, h('b', null, e.n), h('div', { class: 'mx-lbl' }, e.d + ' · ' + txt)), MX.btn(T('أدخل', 'Insert'), function () { MX.insert(e.n + ': ' + txt); }, 'sm'), MX.btn('✕', function () { MX.set('events', MX.get('events', []).filter(function (y) { return y.id !== e.id; })); render(); }, 'sm'))); });
+    }
+    render();
+  }
+  MX.eventDays = function (d) { var a = new Date(d + 'T00:00:00'), n = new Date(); n.setHours(0, 0, 0, 0); return Math.round((a - n) / 86400000); };
+  MX.addTool({ id: 'events', group: 'prod', icon: '🎂', ar: 'عدّاد الأحداث (أعياد ميلاد، امتحانات)', en: 'Event countdowns', run: events });
+  MX.feature('events', 'عدّاد أيام لأحداثك (عيد ميلاد، امتحان، سفر) وإدخاله في الرسالة', 'Day countdowns for your events (birthday, exam, trip) with insert into message');
+
+  /* ---------- bill split ---------- */
+  function bill() {
+    var tot = h('input', { class: 'mx-in', type: 'number', min: 0, placeholder: T('إجمالي الحساب', 'Bill total'), style: 'width:140px' }), ppl = h('input', { class: 'mx-in', type: 'number', min: 1, value: 2, style: 'width:80px' }), tip = h('input', { class: 'mx-in', type: 'number', min: 0, value: 0, style: 'width:80px' }), out = h('div', { style: 'font-size:20px;text-align:center' });
+    function calc() { var t = +tot.value || 0, n = Math.max(1, Math.floor(+ppl.value || 1)), p = +tip.value || 0, all = t * (1 + p / 100); out.textContent = t ? T('الكل ' + all.toFixed(2) + ' · على الفرد ' + (all / n).toFixed(2), 'Total ' + all.toFixed(2) + ' · each ' + (all / n).toFixed(2)) : '—'; }
+    [tot, ppl, tip].forEach(function (e) { e.oninput = calc; }); calc(); MX._billCalc = calc;
+    MX.modal(T('قسّم الحساب', 'Split the bill'), h('div', { class: 'mx-card-b' }, h('div', { class: 'mx-row' }, tot), h('div', { class: 'mx-row' }, h('span', null, T('عدد الأفراد', 'People')), ppl, h('span', null, T('بقشيش %', 'Tip %')), tip), out, MX.btn(T('حط النتيجة في الرسالة', 'Put result in message'), function () { if (out.textContent !== '—') MX.insert(out.textContent); }, 'pri')));
+  }
+  MX.addTool({ id: 'bill', group: 'tools', icon: '🧾', ar: 'قسّم الحساب', en: 'Split the bill', run: bill });
+  MX.feature('bill', 'تقسيم الحساب على الأفراد مع بقشيش', 'Bill splitter with tip');
+
+  /* ---------- currency converter (live rates) ---------- */
+  var CUR = ['EGP', 'USD', 'EUR', 'SAR', 'AED', 'GBP', 'KWD', 'QAR', 'TRY', 'JPY'];
+  function currency() {
+    var amt = h('input', { class: 'mx-in', type: 'number', value: 100, style: 'width:110px' }), fa = h('select', { class: 'mx-in' }, CUR.map(function (c) { return h('option', { value: c, selected: c === 'USD' }, c); })), fb = h('select', { class: 'mx-in' }, CUR.map(function (c) { return h('option', { value: c, selected: c === 'EGP' }, c); })), out = h('div', { style: 'font-size:20px;text-align:center;direction:ltr' }, '…'), src = h('div', { class: 'mx-lbl' }), rates = null;
+    function calc() { if (!rates) return; var a = +amt.value, r = rates[fb.value] / rates[fa.value]; out.textContent = isFinite(r) ? a + ' ' + fa.value + ' = ' + (Math.round(a * r * 100) / 100) + ' ' + fb.value : '—'; }
+    [amt, fa, fb].forEach(function (e) { e.oninput = calc; e.onchange = calc; });
+    fetch('https://open.er-api.com/v6/latest/USD').then(function (r) { return r.json(); }).then(function (j) { if (!j.rates) throw 0; rates = j.rates; src.textContent = T('أسعار من open.er-api.com · آخر تحديث: ', 'Rates from open.er-api.com · updated: ') + (j.time_last_update_utc || '').slice(0, 16); calc(); }).catch(function () { out.textContent = T('معرفتش أجيب الأسعار. اتأكد من الإنترنت.', 'Could not load rates. Check your connection.'); });
+    MX.modal(T('محوّل العملات', 'Currency converter'), h('div', { class: 'mx-card-b' }, h('div', { class: 'mx-row' }, amt, fa, h('span', null, '→'), fb), out, src, MX.btn(T('حط النتيجة في الرسالة', 'Put result in message'), function () { if (rates) MX.insert(out.textContent); }, 'pri'), h('div', { class: 'mx-lbl' }, T('أسعار تقريبية للمعلومة، مش أسعار بنك.', 'Indicative rates, not bank rates.'))));
+  }
+  MX.addTool({ id: 'currency', group: 'tools', icon: '💱', ar: 'محوّل العملات (أسعار مباشرة)', en: 'Currency converter (live rates)', run: currency });
+  MX.feature('currency', 'محوّل عملات بأسعار مباشرة (جنيه، دولار، يورو، ريال، درهم…)', 'Currency converter with live rates (EGP, USD, EUR, SAR, AED…)');
 });
