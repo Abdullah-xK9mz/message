@@ -1224,8 +1224,6 @@ window.__mx && window.__mx.module('prod', function (MX) {
     }
     render();
   }
-  MX.addTool({ id: 'timer', group: 'prod', icon: '⏱', ar: 'مؤقت وساعة إيقاف وبومودورو', en: 'Timer, stopwatch, pomodoro', run: clocks });
-  MX.feature('timer', 'مؤقت تنازلي + ساعة إيقاف + بومودورو (مع عدّاد ظاهر وصوت)', 'Countdown timer, stopwatch, pomodoro (visible countdown + sound)');
 });
 window.__mx && window.__mx.module('look', function (MX) {
   var h = MX.h, T = MX.T;
@@ -2260,11 +2258,6 @@ window.__mx && window.__mx.module('templates', function (MX) {
   /* typing speed test */
   TP.wpm = function (text, target, ms) { var words = text.trim().split(/\s+/).filter(Boolean).length, mins = ms / 60000, ok = 0, a = text.split(''), b = target.split(''); for (var i = 0; i < a.length; i++) if (a[i] === b[i]) ok++; return { wpm: mins ? Math.round(words / mins) : 0, acc: a.length ? Math.round(ok / a.length * 100) : 0 }; };
   var SENT = ['سرعة الكتابة تتحسن بالتدريب كل يوم شوية', 'the quick brown fox jumps over the lazy dog', 'الصبر مفتاح الفرج والعلم نور', 'practice makes perfect so keep typing'];
-  MX.addTool({ id: 'typetest', group: 'more', icon: '⌨️', ar: 'اختبار سرعة الكتابة', en: 'Typing speed test', run: function () {
-    var tgt = SENT[Math.floor(Math.random() * SENT.length)], t0 = 0, box = h('div', { class: 'mx-quote', dir: 'auto' }, tgt), inp = h('input', { class: 'mx-in', dir: 'auto', style: 'width:100%', placeholder: T('اكتب الجملة هنا', 'Type the sentence here') }), res = h('div', { class: 'mx-lbl' });
-    inp.oninput = function () { if (!t0) t0 = Date.now(); if (inp.value.length >= tgt.length) { var r = TP.wpm(inp.value, tgt, Date.now() - t0); res.textContent = T('السرعة: ' + r.wpm + ' كلمة/دقيقة، الدقة: ' + r.acc + '%', 'Speed: ' + r.wpm + ' WPM, accuracy: ' + r.acc + '%'); } };
-    MX.modal(T('سرعة الكتابة', 'Typing test'), h('div', { class: 'mx-card-b' }, box, inp, res)); } });
-  MX.feature('typetest', 'اختبار سرعة الكتابة بكلمات في الدقيقة والدقة', 'Typing speed test with words per minute and accuracy');
 });
 window.__mx && window.__mx.module('life', function (MX) {
   var h = MX.h, T = MX.T, LF = (MX.life = {});
@@ -2467,8 +2460,6 @@ window.__mx && window.__mx.module('games', function (MX) {
     MX.modal(T('لعبة الذاكرة', 'Memory match'), h('div', { class: 'mx-col' }, grid, st,
       h('button', { type: 'button', class: 'mx-b', onclick: function () { mem.newGame(); draw(); } }, T('لعبة جديدة', 'New game'))));
   }
-  MX.addTool({ id: 'memgame', group: 'tools', icon: '🃏', ar: 'لعبة الذاكرة (كروت إيموجي)', en: 'Memory match (emoji cards)', run: memUi });
-  MX.feature('memgame', 'لعبة ذاكرة ١٦ كارت إيموجي مع عدّاد محاولات وأحسن نتيجة', '16-card emoji memory game with a move counter and best score');
 
   /* ---------- guess the number ---------- */
   var gs = G.guess = {
@@ -2540,8 +2531,6 @@ window.__mx && window.__mx.module('games', function (MX) {
     });
     MX.modal(T('اختبار سرعة رد الفعل', 'Reaction time test'), h('div', { class: 'mx-col' }, box, st));
   }
-  MX.addTool({ id: 'reaction', group: 'tools', icon: '⚡', ar: 'اختبار سرعة رد الفعل', en: 'Reaction time test', run: reactUi });
-  MX.feature('reaction', 'اختبار رد فعل: دوس لما يخضر ويقيس وقتك بالمللي ثانية مع أحسن نتيجة', 'Reaction test: tap on green, measures your ms and keeps your best');
 
   /* ---------- math quiz ---------- */
   var quiz = G.quiz = {
@@ -2584,8 +2573,6 @@ window.__mx && window.__mx.module('games', function (MX) {
       h('div', { class: 'mx-row' }, inp, h('button', { type: 'button', class: 'mx-b', onclick: go }, T('جاوب', 'Answer'))),
       h('button', { type: 'button', class: 'mx-b sm', onclick: function () { quiz.start(5); inp.disabled = false; show(); } }, T('كويز جديد', 'New quiz'))));
   }
-  MX.addTool({ id: 'quiz', group: 'tools', icon: '🧮', ar: 'كويز حساب سريع', en: 'Quick math quiz', run: quizUi });
-  MX.feature('quiz', 'كويز حساب 5 أسئلة (جمع وطرح وضرب) مع نتيجة', 'Five-question math quiz (add, subtract, multiply) with a score');
 });
 /* guard: archive seen messages, flag deleted ones */
 window.__mx && window.__mx.module('guard', function (MX) {
@@ -3349,8 +3336,6 @@ window.__mx && window.__mx.module('party', function (MX) {
         h('button', { type: 'button', class: 'mx-b sm', onclick: function () { cc.start(+mins.value || 5); paint(); } }, T('إعادة', 'Reset')))));
     paint();
   }
-  MX.addTool({ id: 'chessclock', group: 'tools', icon: '⏲', ar: 'ساعة شطرنج للعب الوش لوش', en: 'Chess clock for face-to-face games', run: ccUi });
-  MX.feature('chessclock', 'ساعة شطرنج بلمسة واحدة للعب الوش لوش، بدقايق قابلة للتعديل', 'One-tap chess clock for face-to-face play with adjustable minutes');
 
   /* ---------- score keeper ---------- */
   var sk = P.sk = {
@@ -3464,8 +3449,6 @@ window.__mx && window.__mx.module('party', function (MX) {
     MX.modal(T('أسئلة عامة', 'Trivia'), h('div', { class: 'mx-col' }, qEl, st, opts,
       h('button', { type: 'button', class: 'mx-b sm', onclick: function () { tv.start(5); show(); } }, T('أسئلة جديدة', 'New questions'))));
   }
-  MX.addTool({ id: 'trivia', group: 'tools', icon: '❓', ar: 'أسئلة معلومات عامة', en: 'General knowledge trivia', run: triviaUi });
-  MX.feature('trivia', 'كويز معلومات عامة بالعربي، ٥ أسئلة عشوائية بثلاث اختيارات', 'Arabic general-knowledge trivia, five random questions with three choices');
 
   /* ---------- hangman ---------- */
   var hmWords = ['برمجة', 'موبايل', 'مدرسة', 'كورة', 'بيتزا', 'صاحب', 'مذاكرة', 'لعبة', 'فيلم', 'سفر', 'قطار', 'بحر', 'جبل', 'قهوة', 'كتاب'];
@@ -3552,8 +3535,6 @@ window.__mx && window.__mx.module('audio', function (MX) {
         }, n[0]);
       })), st));
   }
-  MX.addTool({ id: 'piano', group: 'tools', icon: '🎹', ar: 'بيانو صغير (٨ نغمات)', en: 'Mini piano (8 notes)', run: pianoUi });
-  MX.feature('piano', 'بيانو ٨ نغمات بالأسماء العربية (دو ري مي...) يشتغل باللمس', 'Eight-note piano with Arabic note names, touch friendly');
 
   /* ---------- focus noise ---------- */
   var noise = { src: null, on: false, kind: '' };
@@ -3589,8 +3570,6 @@ window.__mx && window.__mx.module('audio', function (MX) {
       h('div', { class: 'mx-row', style: 'gap:6px' }, mk('white', T('أبيض 📻', 'White 📻')), mk('pink', T('وردي 🌧', 'Pink 🌧')), mk('brown', T('بني 🌊', 'Brown 🌊'))),
       h('button', { type: 'button', class: 'mx-b', onclick: function () { noise.stop(); st.textContent = T('اتوقف', 'Stopped'); } }, T('إيقاف ⏹', 'Stop ⏹'))));
   }
-  MX.addTool({ id: 'noise', group: 'tools', icon: '🌧', ar: 'صوت تركيز (ضوضاء بيضا/وردية/بنية)', en: 'Focus noise (white/pink/brown)', run: noiseUi });
-  MX.feature('noise', 'ضوضاء تركيز متولدة في المتصفح (بيضا وردية بنية) من غير نت ولا ملفات', 'Browser-generated focus noise (white, pink, brown), no network or files');
 
   /* ---------- screen time ---------- */
   var sc = MX.screentime = {
@@ -3712,8 +3691,6 @@ window.__mx && window.__mx.module('fun2', function (MX) {
       h('div', { class: 'mx-lbl', style: 'text-align:center' }, T('بيترجع يتجدد كل يوم', 'A new one every day')),
       h('button', { type: 'button', class: 'mx-b', onclick: function () { MX.insert('⚡ تحدي النهارده: ' + c + '\nمين معايا؟ 💪'); MX.toast(T('اتنسخ للرسالة', 'Copied to message')); } }, T('ابعته في الشات', 'Send it to chat'))));
   }
-  MX.addTool({ id: 'challenge', group: 'tools', icon: '⚡', ar: 'تحدي النهارده', en: 'Daily challenge', run: chUi });
-  MX.feature('challenge', 'تحدي يومي صغير بيتجدد كل يوم، تقدر تبعته في الشات وتتحدى صحابك', 'A small daily challenge that renews every day, sendable to chat');
 
   /* ---------- app streak ---------- */
   var streak = F.streak = {
@@ -3817,8 +3794,6 @@ window.__mx && window.__mx.module('fun2', function (MX) {
         return h('button', { type: 'button', class: 'mx-b sm', onclick: function () { st.textContent = s + ': ' + F.horo(i); } }, s);
       })), st));
   }
-  MX.addTool({ id: 'horoscope', group: 'tools', icon: '🔮', ar: 'حظك النهارده (للتسلية)', en: 'Daily horoscope (for fun)', run: horoUi });
-  MX.feature('horoscope', 'حظك النهارده بالأبراج، بيتجدد كل يوم، للتسلية بس', 'Daily horoscope by sign, renews daily, for fun only');
 });
 /* riddles, speed reading, number memory, simon, personality quiz, device panel */
 window.__mx && window.__mx.module('brain', function (MX) {
@@ -3854,8 +3829,6 @@ window.__mx && window.__mx.module('brain', function (MX) {
         h('button', { type: 'button', class: 'mx-b sm', style: 'flex:1', onclick: function () { i = (i + 1) % riddles.length; show = false; paint(); } }, T('لغز تاني ⏭', 'Next ⏭')),
         h('button', { type: 'button', class: 'mx-b sm', style: 'flex:1', onclick: function () { MX.insert('🧩 ' + riddles[i][0] + '\nاللي يعرف يجاوب!'); MX.toast(T('اتنسخ للرسالة', 'Copied to message')); } }, T('ابعته', 'Send')))));
   }
-  MX.addTool({ id: 'riddles', group: 'tools', icon: '🧩', ar: 'ألغاز وجاوب', en: 'Riddles with answers', run: ridUi });
-  MX.feature('riddles', '١٢ لغز عربي بإجابات مخفية وزرار يبعت اللغز في الشات', '12 Arabic riddles with hidden answers and a send button');
 
   /* ---------- speed reading ---------- */
   var spr = B.spr = {
@@ -3940,8 +3913,6 @@ window.__mx && window.__mx.module('brain', function (MX) {
     MX.modal(T('ذاكرة الأرقام 🔢', 'Number memory 🔢'), h('div', { class: 'mx-col' }, num, st,
       h('div', { class: 'mx-row' }, inp, go)));
   }
-  MX.addTool({ id: 'nummem', group: 'tools', icon: '🧠', ar: 'ذاكرة الأرقام', en: 'Number memory', run: nmUi });
-  MX.feature('nummem', 'لعبة ذاكرة الأرقام: الرقم يبان ثواني وتكتبه، وكل مرة يطوّل', 'Number memory: the number shows briefly, retype it, it grows each round');
 
   /* ---------- simon says ---------- */
   var sim = B.simon = {
@@ -3992,8 +3963,6 @@ window.__mx && window.__mx.module('brain', function (MX) {
       h('button', { type: 'button', class: 'mx-b sm', onclick: function () { sim.start(); accepting = false; setTimeout(showSeq, 500); } }, T('ابدأ / إعادة', 'Start / restart'))));
     setTimeout(showSeq, 600);
   }
-  MX.addTool({ id: 'simon', group: 'tools', icon: '🟥', ar: 'سايمون: كرر تسلسل الألوان', en: 'Simon: repeat the colors', run: simUi });
-  MX.feature('simon', 'لعبة سايمون: كرر تسلسل الألوان والأصوات، وكل جولة أطول', 'Simon: repeat the color and tone sequence, one longer each round');
 
   /* ---------- personality quiz ---------- */
   var pqQ = [
@@ -4050,8 +4019,6 @@ window.__mx && window.__mx.module('brain', function (MX) {
     show();
     MX.modal(T('اختبار الشخصية السريع', 'Quick personality quiz'), h('div', { class: 'mx-col' }, qEl, st, opts));
   }
-  MX.addTool({ id: 'personality', group: 'tools', icon: '🧬', ar: 'اختبار شخصية سريع (للضحك)', en: 'Quick personality quiz (fun)', run: pqUi });
-  MX.feature('personality', 'اختبار شخصية ٥ أسئلة يطلعك روح الجروب أو القائد أو الحكيم، مع زرار يبعت النتيجة', 'Five-question personality quiz with a shareable result');
 
   /* ---------- device & battery panel ---------- */
   function devUi() {
@@ -4182,8 +4149,6 @@ window.__mx && window.__mx.module('edu', function (MX) {
     newQ();
     MX.modal(T('كلمات إنجليزي 🇬🇧', 'English vocab 🇬🇧'), body);
   }
-  MX.addTool({ id: 'vocab', group: 'prod', icon: '🇬🇧', ar: 'تدريب كلمات إنجليزي', en: 'English vocab trainer', run: vocabUi });
-  MX.feature('vocab', 'بنك ٤٠ كلمة إنجليزي شائعة: كلمة اليوم + اختبار اختيارات + تدريب كتابة', 'Bank of 40 common English words: word of the day, multiple-choice quiz, spelling drill');
 
   /* ---------- study planner ---------- */
   var sp = E.sp = {
@@ -4349,8 +4314,6 @@ window.__mx && window.__mx.module('utils2', function (MX) {
         d.added.forEach(function (l) { out.appendChild(h('div', { style: 'color:#27ae60;word-break:break-word' }, '+ ' + l)); });
       } }, T('قارن', 'Compare')), out));
   }
-  MX.addTool({ id: 'diff', group: 'tools', icon: '🔍', ar: 'قارن نصين وشوف الفرق', en: 'Compare two texts', run: diffUi });
-  MX.feature('diff', 'مقارنة نصين سطر بسطر: اللي اتمسح أحمر واللي اتضاف أخضر', 'Line-by-line text compare: removed in red, added in green');
 });
 /* emoji cipher, arabic wordle, anagram, flag quiz */
 window.__mx && window.__mx.module('games3', function (MX) {
@@ -4476,8 +4439,6 @@ window.__mx && window.__mx.module('games3', function (MX) {
       h('div', { class: 'mx-row' }, inp, h('button', { type: 'button', class: 'mx-b', onclick: go }, T('جرّب', 'Try'))),
       h('button', { type: 'button', class: 'mx-b sm', onclick: function () { an.start(); paint(); } }, T('كلمة جديدة', 'New word'))));
   }
-  MX.addTool({ id: 'anagram', group: 'tools', icon: '🔀', ar: 'رتب الحروف المخلوطة', en: 'Unscramble the letters', run: anUi });
-  MX.feature('anagram', 'كلمة عربية بحروف مخلوطة، رتبها في أقل محاولات', 'Scrambled Arabic word to unscramble in the fewest tries');
 
   /* ---------- flag quiz ---------- */
   var flags = [
@@ -4530,8 +4491,6 @@ window.__mx && window.__mx.module('games3', function (MX) {
     MX.modal(T('خمّن الأعلام 🏳', 'Flag quiz 🏳'), h('div', { class: 'mx-col' }, flagEl, st, opts,
       h('button', { type: 'button', class: 'mx-b sm', onclick: function () { fq.start(8); show(); } }, T('أسئلة جديدة', 'New round'))));
   }
-  MX.addTool({ id: 'flags', group: 'tools', icon: '🏳', ar: 'خمّن علم الدولة', en: 'Guess the flag', run: flagsUi });
-  MX.feature('flags', 'كويز أعلام ٢٠ دولة (٨ في الجولة) بثلاث اختيارات', 'Flag quiz covering 20 countries, 8 per round, three choices');
 });
 /* password generator, stopwatch, encoders, hash, uuid, text effects, unit converter, morse, dice, date tools, tip calc, color lab */
 window.__mx && window.__mx.module('utils3', function (MX) {
@@ -4616,8 +4575,6 @@ window.__mx && window.__mx.module('utils3', function (MX) {
         h('button', { type: 'button', class: 'mx-b sm', onclick: function () { U.sw.reset(); clearInterval(iv); iv = null; disp.textContent = '00:00.00'; laps.innerHTML = ''; b1.textContent = T('ابدأ ▶', 'Start ▶'); } }, T('صفر', 'Reset'))),
       laps));
   }
-  MX.addTool({ id: 'swatch', group: 'tools', icon: '⏱', ar: 'ساعة إيقاف مع لفات', en: 'Stopwatch with laps', run: swUi });
-  MX.feature('swatch', 'ساعة إيقاف بدقة عشر الثانية مع تسجيل اللفات', 'Stopwatch with centisecond precision and lap recording');
 
   /* ---------- encoders ---------- */
   U.enc = {};
@@ -4641,8 +4598,6 @@ window.__mx && window.__mx.module('utils3', function (MX) {
       h('div', { class: 'mx-row', style: 'gap:6px' }, btn('URL ⬇', U.enc.urle), btn('URL ⬆', U.enc.urld)),
       h('button', { type: 'button', class: 'mx-b sm', onclick: function () { MX.insert(out.textContent); MX.toast(T('اتنسخ للرسالة', 'Copied to message')); } }, T('انسخ الناتج للرسالة', 'Copy result to message'))));
   }
-  MX.addTool({ id: 'encdec', group: 'tools', icon: '🔄', ar: 'تشفير وفك Base64 وURL', en: 'Base64 & URL encode/decode', run: encUi });
-  MX.feature('encdec', 'بيحول النصوص من ولـ Base64 وURL encoding', 'Converts text to and from Base64 and URL encoding');
 
   /* ---------- hash ---------- */
   function hashUi() {
@@ -4906,16 +4861,8 @@ window.__mx && window.__mx.module('utils3', function (MX) {
       } }, T('لوحة عشوائية 🎲', 'Random palette 🎲'))));
     go();
   }
-  MX.addTool({ id: 'colorlab', group: 'tools', icon: '🎨', ar: 'معمل الألوان والتباين', en: 'Color converter & palettes', run: colorUi });
-  MX.feature('colorlab', 'بيحول الألوان hex وrgb ويقيس التباين ويعمل لوحات عشوائية', 'Converts hex/rgb colors, measures contrast, makes random palettes');
-  MX.addTool({ id: 'uuidx', group: 'tools', icon: '🆔', ar: 'مولد معرفات UUID', en: 'UUID generator', run: uuidUi });
-MX.feature('uuidx', 'بيعمل معرفات UUID عشوائية للكود والملفات', 'Generates random UUIDs for code and files');
-  MX.addTool({ id: 'morsex', group: 'tools', icon: '📡', ar: 'شفرة مورس نص وصوت', en: 'Morse code text & sound', run: morseUi });
-MX.feature('morsex', 'بيحول النص لمورس والعكس مع تشغيله صوتيا', 'Converts text to Morse and back, with audio playback');
   MX.addTool({ id: 'passgenx', group: 'tools', icon: '🔐', ar: 'مولد كلمات سر قوية', en: 'Strong password generator', run: passUi });
   MX.feature('passgenx', 'بيعمل باسوردات عشوائية قوية مع مؤشر للقوة', 'Generates strong random passwords with a strength meter');
-  MX.addTool({ id: 'hashx', group: 'tools', icon: '#️⃣', ar: 'بصمة SHA-256 للنصوص', en: 'SHA-256 text fingerprint', run: hashUi });
-  MX.feature('hashx', 'بيحسب بصمة SHA-256 لأي نص محليا على جهازك', 'Computes the SHA-256 fingerprint of any text locally on your device');
 });/* minesweeper, connect four, sliding puzzle, math sprint */
 window.__mx && window.__mx.module('games4', function (MX) {
   var h = MX.h, T = MX.T;
@@ -4996,8 +4943,6 @@ window.__mx && window.__mx.module('games4', function (MX) {
     MX.modal(T('كانسة الألغام 💣', 'Minesweeper 💣'), h('div', { class: 'mx-col' }, st, grid,
       h('button', { type: 'button', class: 'mx-b sm', onclick: function () { G.mines.start(); render(); } }, T('جديدة 🔄', 'New 🔄'))));
   }
-  MX.addTool({ id: 'mines', group: 'games', icon: '💣', ar: 'كانسة الألغام', en: 'Minesweeper', run: minesUi });
-  MX.feature('mines', 'لعبة كانسة الألغام الكلاسيكية بالأعلام والفتح المتسلسل', 'Classic minesweeper with flags and flood-fill opening');
 
   /* ---------- connect four ---------- */
   G.c4 = {
@@ -5050,8 +4995,6 @@ window.__mx && window.__mx.module('games4', function (MX) {
     MX.modal(T('أربعة تكسب 🔴', 'Connect Four 🔴'), h('div', { class: 'mx-col' }, st, grid,
       h('button', { type: 'button', class: 'mx-b sm', onclick: function () { G.c4.start(); render(); } }, T('جديدة 🔄', 'New 🔄'))));
   }
-  MX.addTool({ id: 'c4', group: 'games', icon: '🔴', ar: 'أربعة تكسب للاعبين', en: 'Connect Four (2 players)', run: c4Ui });
-  MX.feature('c4', 'لعبة أربعة تكسب للاعبين على نفس الجهاز', 'Two-player Connect Four on the same device');
 
   /* ---------- sliding puzzle ---------- */
   G.slide = {
@@ -5097,8 +5040,6 @@ window.__mx && window.__mx.module('games4', function (MX) {
     MX.modal(T('الأحجية المنزلقة 🧩', 'Sliding puzzle 🧩'), h('div', { class: 'mx-col' }, st, grid,
       h('button', { type: 'button', class: 'mx-b sm', onclick: function () { G.slide.start(); render(); } }, T('جديدة 🔄', 'New 🔄'))));
   }
-  MX.addTool({ id: 'slide', group: 'games', icon: '🧩', ar: 'الأحجية المنزلقة 8 أرقام', en: '8-puzzle sliding game', run: slideUi });
-  MX.feature('slide', 'أحجية الأرقام المنزلقة مع عداد حركات وتوليد قابل للحل دايما', 'Sliding 8-puzzle with move counter and always-solvable shuffles');
 
   /* ---------- math sprint ---------- */
   G.math = {
@@ -5146,8 +5087,6 @@ window.__mx && window.__mx.module('games4', function (MX) {
         h('button', { type: 'button', class: 'mx-b', onclick: function () { if (!G.math.over()) { G.math.answer(inp.value); ask(); } } }, T('✓', '✓')))));
     G.math.start(); ask(); tick(); iv = setInterval(tick, 250);
   }
-  MX.addTool({ id: 'mathsprint', group: 'games', icon: '🧮', ar: 'سباق الحساب ٦٠ ثانية', en: '60-second math sprint', run: mathUi });
-  MX.feature('mathsprint', 'سباق حساب ضد الساعة بأسئلة بتصعب كل ما تتقدم', 'Timed math sprint with questions that get harder as you score');
 });
 /* typing speed test, stroop test, team generator, pomodoro, decision picker */
 window.__mx && window.__mx.module('fun3', function (MX) {
@@ -5237,8 +5176,6 @@ window.__mx && window.__mx.module('fun3', function (MX) {
       word, st, row));
     F.stroop.start(); render();
   }
-  MX.addTool({ id: 'stroop', group: 'games', icon: '🎨', ar: 'اختبار ستروب للتركيز', en: 'Stroop focus test', run: stroopUi });
-  MX.feature('stroop', 'اختبار ستروب الشهير لقياس سرعة التركيز والانتباه', 'The famous Stroop test for focus and reaction speed');
 
   /* ---------- team generator ---------- */
   F.teams = {
@@ -5316,8 +5253,6 @@ window.__mx && window.__mx.module('fun3', function (MX) {
         } }, T('٥٠/١٠', '50/10')),
         h('button', { type: 'button', class: 'mx-b sm', onclick: function () { F.pomo.stop(); clearInterval(iv); disp.textContent = '25:00'; st.textContent = ''; } }, T('إيقاف', 'Stop')))));
   }
-  MX.addTool({ id: 'pomo', group: 'tools', icon: '🍅', ar: 'مؤقت بومودورو للمذاكرة', en: 'Pomodoro focus timer', run: pomoUi });
-  MX.feature('pomo', 'مؤقت بومودورو بجلسات تركيز وراحات متتالية مع تنبيهات', 'Pomodoro timer with alternating focus sessions and breaks');
 
   /* ---------- decision picker ---------- */
   F.decide = {
@@ -5353,8 +5288,6 @@ window.__mx && window.__mx.module('fun3', function (MX) {
   MX.feature('decide', 'بيختار عشوائيا بين اختياراتك لما تكون محتار', 'Picks randomly between your options when you cannot decide');
   MX.addTool({ id: 'teamrnd', group: 'fun', icon: '⚽', ar: 'تقسيم الأصحاب لفرق عشوائية', en: 'Random team generator', run: teamsUi });
 MX.feature('teamrnd', 'بيقسم قائمة أسماء لفرق متوازنة عشوائيا', 'Splits a list of names into balanced random teams');
-  MX.addTool({ id: 'typetestx', group: 'games', icon: '⌨', ar: 'اختبار سرعة الكتابة', en: 'Typing speed test', run: typeUi });
-  MX.feature('typetestx', 'بيقيس سرعة كتابتك بالكلمات في الدقيقة والدقة بالعربي والإنجليزي', 'Measures your typing speed (WPM) and accuracy in Arabic and English');
 });/* zakat calculator, loan calculator, fuel calculator, percentage calculator, reading time, random quote */
 window.__mx && window.__mx.module('tools4', function (MX) {
   var h = MX.h, T = MX.T;
@@ -5479,8 +5412,6 @@ window.__mx && window.__mx.module('tools4', function (MX) {
       h('div', { class: 'mx-lbl' }, T('بيقدر وقت قراءة أي نص (٢٠٠ كلمة في الدقيقة)', 'Estimates reading time for any text (200 wpm)')),
       ta, out));
   }
-  MX.addTool({ id: 'readtime', group: 'tools', icon: '📖', ar: 'حاسبة وقت القراءة', en: 'Reading time estimator', run: readUi });
-  MX.feature('readtime', 'بيقدر وقت قراءة أي نص قبل ما تبعته أو تقراه', 'Estimates how long any text takes to read');
 
   /* ---------- daily quote ---------- */
   var QUOTES = [
@@ -5513,8 +5444,6 @@ window.__mx && window.__mx.module('tools4', function (MX) {
         } }, T('واحدة تانية 🎲', 'Another 🎲')),
         h('button', { type: 'button', class: 'mx-b sm', onclick: function () { MX.insert(out.textContent.replace(/[“”]/g, '')); MX.toast(T('اتنسخ للرسالة', 'Copied to message')); } }, T('ابعتها', 'Send it')))));
   }
-  MX.addTool({ id: 'quote', group: 'fun', icon: '🌅', ar: 'حكمة اليوم', en: 'Quote of the day', run: quoteUi });
-  MX.feature('quote', 'حكمة جديدة كل يوم من الأمثلة الشعبية مع إمكانية إرسالها', 'A daily folk wisdom quote you can send to friends');
   MX.addTool({ id: 'zakatc', group: 'tools', icon: '🕌', ar: 'حاسبة الزكاة', en: 'Zakat calculator', run: zakatUi });
 MX.feature('zakatc', 'بيحسب زكاة المال ٢.٥٪ بعد جمع الأصول وخصم الديون', 'Calculates 2.5% zakat on assets after deducting debts');
   MX.addTool({ id: 'fuelc', group: 'tools', icon: '⛽', ar: 'حاسبة استهلاك البنزين', en: 'Fuel consumption calculator', run: fuelUi });
@@ -5840,8 +5769,6 @@ window.__mx && window.__mx.module('batch30', function (MX) {
     inp.addEventListener('input', go);
     MX.modal(T('قوة الباسورد 🔐', 'Password strength 🔐'), h('div', { class: 'mx-col' }, inp, bar, lbl));
   }
-  MX.addTool({ id: 'passmeter', group: 'tools', icon: '🔐', ar: 'مقياس قوة الباسورد', en: 'Password strength meter', run: pwUi });
-  MX.feature('passmeter', 'بيقيس قوة أي باسورد: الطول والتنويع والتكرار', 'Measures password strength: length, variety and repetition');
 
   /* ---------- case converter ---------- */
   function caseUi() {
@@ -5884,8 +5811,6 @@ window.__mx && window.__mx.module('batch30', function (MX) {
       h('div', { class: 'mx-row', style: 'gap:6px;justify-content:center' }, mk(T('رمّز', 'Encode'), encodeURIComponent), mk(T('فك الترميز', 'Decode'), decodeURIComponent)),
       out, copy));
   }
-  MX.addTool({ id: 'urlenc', group: 'tools', icon: '🔗', ar: 'ترميز وفك ترميز الروابط', en: 'URL encode / decode', run: urlUi });
-  MX.feature('urlenc', 'بيشفر ويفك تشفير الروابط بنسبة المية URL encoding', 'Encodes and decodes URLs (percent-encoding)');
 
   /* ---------- base64 ---------- */
   function b64Ui() {
@@ -5903,8 +5828,6 @@ window.__mx && window.__mx.module('batch30', function (MX) {
       h('div', { class: 'mx-row', style: 'gap:6px;justify-content:center' }, mk(T('رمّز', 'Encode'), enc), mk(T('فك الترميز', 'Decode'), dec)),
       out, copy));
   }
-  MX.addTool({ id: 'base64x', group: 'tools', icon: '🧬', ar: 'تشفير وفك Base64', en: 'Base64 encode / decode', run: b64Ui });
-  MX.feature('base64x', 'بيحول أي نص لـ Base64 ويرجعه تاني، عربي كمان', 'Encodes any text to Base64 and back, Arabic included');
 
   /* ---------- html entities ---------- */
   function htmlUi() {
@@ -5920,8 +5843,6 @@ window.__mx && window.__mx.module('batch30', function (MX) {
       h('div', { class: 'mx-row', style: 'gap:6px;justify-content:center' }, mk(T('هرّب <>', 'Escape <>'), esc), mk(T('ارجاع', 'Unescape'), un)),
       out, copy));
   }
-  MX.addTool({ id: 'htmlenc', group: 'tools', icon: '🏷', ar: 'ترميز رموز HTML', en: 'HTML entity escape', run: htmlUi });
-  MX.feature('htmlenc', 'بيحول < و > و & لرموز HTML آمنة ويرجعها', 'Escapes <, >, & into safe HTML entities and back');
 
   /* ---------- json formatter ---------- */
   function jsonUi() {
@@ -5940,8 +5861,6 @@ window.__mx && window.__mx.module('batch30', function (MX) {
     inp.addEventListener('input', fmt);
     MX.modal(T('منسق JSON 🧾', 'JSON formatter 🧾'), h('div', { class: 'mx-col' }, inp, stat, out, mini));
   }
-  MX.addTool({ id: 'jsonfmt', group: 'tools', icon: '🧾', ar: 'منسق ومدقق JSON', en: 'JSON formatter & validator', run: jsonUi });
-  MX.feature('jsonfmt', 'بينسق JSON ويقولك لو فيه غلط وفين', 'Formats JSON and tells you if and where it breaks');
 
   /* ---------- line diff ---------- */
   function diffUi() {
@@ -5966,8 +5885,6 @@ window.__mx && window.__mx.module('batch30', function (MX) {
     var btn = h('button', { type: 'button', class: 'mx-b', onclick: go }, T('قارن 🔍', 'Compare 🔍'));
     MX.modal(T('مقارنة نصين 🔍', 'Compare two texts 🔍'), h('div', { class: 'mx-col' }, a, b, btn, out));
   }
-  MX.addTool({ id: 'diffx', group: 'text', icon: '🔍', ar: 'مقارنة نصين سطر بسطر', en: 'Line-by-line text diff', run: diffUi });
-  MX.feature('diffx', 'بيقارن نصين سطر بسطر ويلون اللي اتشال واللي اتضاف', 'Compares two texts line by line, coloring removed and added lines');
 
   /* ---------- lorem generator ---------- */
   function loremUi() {
@@ -5987,8 +5904,6 @@ window.__mx && window.__mx.module('batch30', function (MX) {
     MX.modal(T('نص عشوائي 📄', 'Lorem generator 📄'), h('div', { class: 'mx-col' }, n,
       h('div', { class: 'mx-row', style: 'gap:6px;justify-content:center' }, b1, b2), out, copy));
   }
-  MX.addTool({ id: 'loremx', group: 'text', icon: '📄', ar: 'مولد نص عشوائي', en: 'Random text generator', run: loremUi });
-  MX.feature('loremx', 'بيولد نص حشو عربي أو إنجليزي بعدد كلمات تختاره', 'Generates Arabic or English filler text with your word count');
 
   /* ---------- random picker ---------- */
   function pickUi() {
@@ -6026,8 +5941,6 @@ window.__mx && window.__mx.module('batch30', function (MX) {
     MX.modal(T('ساعة إيقاف ⏱', 'Stopwatch ⏱'), h('div', { class: 'mx-col' }, disp,
       h('div', { class: 'mx-row', style: 'gap:6px;justify-content:center' }, bStart, bReset)));
   }
-  MX.addTool({ id: 'stopwatch', group: 'tools', icon: '⏱', ar: 'ساعة إيقاف', en: 'Stopwatch', run: swUi });
-  MX.feature('stopwatch', 'ساعة إيقاف بدقة عشر الثانية مع وقف واستكمال', 'Stopwatch with tenth-of-a-second precision, pause and resume');
 
   /* ---------- countdown ---------- */
   function cdUi() {
@@ -6050,8 +5963,6 @@ window.__mx && window.__mx.module('batch30', function (MX) {
       h('div', { class: 'mx-lbl' }, T('بالدقايق', 'In minutes')), n, disp,
       h('div', { class: 'mx-row', style: 'gap:6px;justify-content:center' }, bStart, bStop)));
   }
-  MX.addTool({ id: 'countdown', group: 'tools', icon: '⏳', ar: 'مؤقت عد تنازلي', en: 'Countdown timer', run: cdUi });
-  MX.feature('countdown', 'عد تنازلي بالدقايق بيرن لما يخلص', 'Countdown in minutes that rings when done');
 
   /* ---------- data unit converter ---------- */
   function dataUi() {
@@ -6097,8 +6008,6 @@ window.__mx && window.__mx.module('batch31', function (MX) {
     inp.addEventListener('input', go);
     MX.modal(T('تحويل لـ slug 🔗', 'Slugify 🔗'), h('div', { class: 'mx-col' }, inp, out, copyBtn(function () { return out.textContent; })));
   }
-  MX.addTool({ id: 'slugify', group: 'text', icon: '🔗', ar: 'تحويل النص لرابط slug', en: 'Text to URL slug', run: slugUi });
-  MX.feature('slugify', 'بيحول أي عنوان لصيغة رابط نضيفة slug', 'Turns any title into a clean URL slug');
 
   /* ---------- number bases ---------- */
   function baseUi() {
@@ -6144,8 +6053,6 @@ window.__mx && window.__mx.module('batch31', function (MX) {
     inp.addEventListener('input', go);
     MX.modal(T('محول الألوان 🎨', 'Color converter 🎨'), h('div', { class: 'mx-col' }, inp, sw, out, copyBtn(function () { return out.textContent; })));
   }
-  MX.addTool({ id: 'rgbhex', group: 'tools', icon: '🎨', ar: 'محول ألوان HEX و RGB', en: 'HEX / RGB color converter', run: colUi });
-  MX.feature('rgbhex', 'بيحول اللون بين HEX و RGB وبيعرضه', 'Converts colors between HEX and RGB with a live swatch');
 
   /* ---------- epoch converter ---------- */
   function epochUi() {
@@ -6166,8 +6073,6 @@ window.__mx && window.__mx.module('batch31', function (MX) {
     var now = h('button', { type: 'button', class: 'mx-b sm', onclick: function () { inp.value = String(Math.floor(Date.now() / 1000)); go(); } }, T('دلوقتي ⏰', 'Now ⏰'));
     MX.modal(T('محول التايم ستامب ⏱', 'Epoch converter ⏱'), h('div', { class: 'mx-col' }, inp, now, out, copyBtn(function () { return out.textContent; })));
   }
-  MX.addTool({ id: 'epochx', group: 'tools', icon: '⏱', ar: 'محول التايم ستامب', en: 'Unix timestamp converter', run: epochUi });
-  MX.feature('epochx', 'بيحول التايم ستامب لتاريخ وبالعكس', 'Converts Unix timestamps to dates and back');
 
   /* ---------- aspect ratio ---------- */
   function aspectUi() {
